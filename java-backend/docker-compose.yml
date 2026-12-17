@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vishva_leads
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d vishva_leads"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  vishva-wa-java:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/vishva_leads
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      META_PHONE_NUMBER_ID: ${META_PHONE_NUMBER_ID}
+      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN}
+      META_APP_SECRET: ${META_APP_SECRET}
+      META_TEMPLATE_EN: ${META_TEMPLATE_EN}
+      META_TEMPLATE_TE: ${META_TEMPLATE_TE}
+      SALES_REP_PHONE: ${SALES_REP_PHONE}
+      FOLLOWUP_DAYS: 7
+      TZ: Asia/Kolkata
+
+  nocodb:
+    image: nocodb/nocodb:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NC_DB: "pg://postgres:5432?u=${DB_USER}&p=${DB_PASS}&d=vishva_leads"
+      NC_AUTH_JWT_SECRET: ${NOCODB_JWT_SECRET}
+    volumes:
+      - nocodb_data:/usr/app/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - vishva-wa-java
+      - nocodb
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pg_data:
+  nocodb_data:
+  caddy_data:
+  caddy_config:

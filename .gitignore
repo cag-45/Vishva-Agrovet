@@ -1,0 +1,15 @@
+# Build outputs
+java-backend/target/
+
+# Local runtime data & databases
+java-backend/local-data/
+.n8n-data/
+
+# Binaries & logs
+cloudflared.exe
+*.log
+
+# Secrets / local config
+config.json
+.env
+java-backend/.env

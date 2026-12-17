@@ -1,0 +1,112 @@
+{
+  "name": "01 - Vishva Agrovet WhatsApp Lead Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "vishva-wa",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111101",
+      "name": "Webhook Verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 180],
+      "webhookId": "vishva-wa-get"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\nconst cfgPath = 'C:/Users/SIRI TECH_HYD/Desktop/Vishwa Agrovet/config.json';\nlet verifyToken = 'vishva_demo_2026';\ntry {\n  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));\n  if (cfg.meta_verify_token) verifyToken = cfg.meta_verify_token;\n} catch (e) {}\nconst q = $input.first().json.query || {};\nconst mode = q['hub.mode'];\nconst token = q['hub.verify_token'];\nconst challenge = q['hub.challenge'] || '';\nif (mode === 'subscribe' && token === verifyToken) {\n  return [{ json: { ok: true, challenge: String(challenge) } }];\n}\nreturn [{ json: { ok: false, challenge: 'Forbidden' } }];"
+      },
+      "id": "a1111111-1111-4111-8111-111111111102",
+      "name": "Verify Token Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 180]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.challenge }}",
+        "options": {
+          "responseCode": "={{ $json.ok ? 200 : 403 }}"
+        }
+      },
+      "id": "a1111111-1111-4111-8111-111111111103",
+      "name": "Respond Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 180]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vishva-wa",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111104",
+      "name": "WhatsApp Webhook (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 420],
+      "webhookId": "vishva-wa-post"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\n\nconst baseDir = 'C:/Users/SIRI TECH_HYD/Desktop/Vishwa Agrovet';\nconst configPath = path.join(baseDir, 'config.json');\nconst leadsPath = path.join(baseDir, 'data', 'leads.csv');\nconst sessionsPath = path.join(baseDir, 'data', 'sessions.json');\n\nconst cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));\nconst body = $input.first().json.body || {};\nconst entry = (body.entry && body.entry[0]) || {};\nconst change = (entry.changes && entry.changes[0]) || {};\nconst value = change.value || {};\n\n// Ignore delivery/read status callbacks\nif (!value.messages || value.messages.length === 0) {\n  return [];\n}\n\nconst msg = value.messages[0];\nconst phone = String(msg.from || '').trim();\nconst profileName = (value.contacts && value.contacts[0] && value.contacts[0].profile && value.contacts[0].profile.name) || 'Farmer/Dealer';\n\nlet userInput = '';\nlet rawText = '';\nif (msg.type === 'text' && msg.text) {\n  rawText = (msg.text.body || '').trim();\n  userInput = rawText.toLowerCase();\n} else if (msg.type === 'interactive' && msg.interactive) {\n  if (msg.interactive.button_reply) {\n    userInput = msg.interactive.button_reply.id;\n    rawText = msg.interactive.button_reply.title;\n  } else if (msg.interactive.list_reply) {\n    userInput = msg.interactive.list_reply.id;\n    rawText = msg.interactive.list_reply.title;\n  }\n} else if (msg.type === 'button' && msg.button) {\n  userInput = (msg.button.payload || msg.button.text || '').toLowerCase();\n  rawText = msg.button.text || '';\n}\n\n// Load sessions\nlet sessions = {};\ntry {\n  if (fs.existsSync(sessionsPath)) {\n    sessions = JSON.parse(fs.readFileSync(sessionsPath, 'utf8'));\n  }\n} catch (e) { sessions = {}; }\n\nconst resetWords = ['hi', 'hello', 'hey', 'menu', 'start', 'namaste', 'నమస్కారం'];\nif (!sessions[phone] || resetWords.includes(userInput)) {\n  sessions[phone] = { step: 'LANGUAGE', lang: 'en', name: profileName };\n}\n\nconst s = sessions[phone];\nlet sendPayload = null;\nlet repAlertPayload = null;\n\nconst PRODUCT_MAP = {\n  prod_silage: { en: 'NutriRich Maize Silage (100kg/400kg)', te: 'న్యూట్రిరిచ్ మొక్కజొన్న సైలేజ్ (100kg/400kg)', type: 'Dairy Farmer' },\n  prod_tmr: { en: 'NutriRich TMR Dairy Feed (Premium/Gold)', te: 'న్యూట్రిరిచ్ TMR పశువుల దాణా', type: 'Dairy Farmer' },\n  prod_organics: { en: 'NutriRich Organics & Crop Inputs', te: 'న్యూట్రిరిచ్ ఆర్గానిక్స్ ఎరువులు', type: 'Crop Farmer' },\n  type_dealer: { en: 'Dealership Inquiry (200+ Network)', te: 'డీలర్‌షిప్ విచారణ', type: 'Prospective Dealer' },\n  talk_sales: { en: 'Direct Sales Callback', te: 'సేల్స్ టీమ్ కాల్‌బ్యాక్', type: 'General Inquiry' }\n};\n\nfunction makeMenuPayload(lang) {\n  if (lang === 'te') {\n    return {\n      messaging_product: 'whatsapp',\n      to: phone,\n      type: 'interactive',\n      interactive: {\n        type: 'list',\n        header: { type: 'text', text: 'విశ్వ ఆగ్రోవెట్ (NutriRich)' },\n        body: { text: 'నమస్కారం! దయచేసి మీకు అవసరమైన విభాగాన్ని ఎంచుకోండి:' },\n        footer: { text: 'నిజామాబాద్ & హైదరాబాద్ ప్లాంట్' },\n        action: {\n          button: 'విభాగాలు చూడండి',\n          sections: [{\n            title: 'NutriRich ఉత్పత్తులు & డీలర్‌షిప్',\n            rows: [\n              { id: 'prod_silage', title: 'NutriRich సైలేజ్', description: '100 kg & 400 kg బేల్స్ (18 నెలల నిల్వ)' },\n              { id: 'prod_tmr', title: 'NutriRich TMR దాణా', description: 'ప్రీమియం 19% & గోల్డ్ 14% ప్రోటీన్ (50 kg)' },\n              { id: 'prod_organics', title: 'NutriRich ఆర్గానిక్స్', description: 'వరి, పసుపు పంటల కోసం సేంద్రీయ ఎరువు' },\n              { id: 'type_dealer', title: 'డీలర్‌గా చేరండి', description: '200+ డీలర్ల నెట్‌వర్క్‌లో భాగస్వామి అవ్వండి' },\n              { id: 'talk_sales', title: 'సేల్స్ కాల్ బ్యాక్', description: 'నేరుగా సేల్స్ ప్రతినిధితో మాట్లాడండి' }\n            ]\n          }]\n        }\n      }\n    };\n  }\n  return {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'interactive',\n    interactive: {\n      type: 'list',\n      header: { type: 'text', text: 'Vishva Agrovet (NutriRich)' },\n      body: { text: 'Welcome! How can our Nizamabad & Hyderabad team help you today?' },\n      footer: { text: 'Tap below to choose an option' },\n      action: {\n        button: 'View Options',\n        sections: [{\n          title: 'NutriRich Products & Dealership',\n          rows: [\n            { id: 'prod_silage', title: 'NutriRich Silage', description: '100 kg & 400 kg round bales (18-mo shelf life)' },\n            { id: 'prod_tmr', title: 'NutriRich TMR Feed', description: 'TMR Premium (19% protein) & Gold (14%)' },\n            { id: 'prod_organics', title: 'NutriRich Organics', description: 'Enriched organic manure for paddy & turmeric' },\n            { id: 'type_dealer', title: 'Become a Dealer', description: 'Join our 200+ Telangana & AP dealer network' },\n            { id: 'talk_sales', title: 'Talk to Sales Team', description: 'Request an instant callback' }\n          ]\n        }]\n      }\n    }\n  };\n}\n\nfunction csvEscape(v) {\n  const str = String(v === undefined || v === null ? '' : v).replace(/\"/g, '\"\"');\n  return '\"' + str + '\"';\n}\n\nfunction formatISTDate(offsetDays) {\n  const now = new Date();\n  const istMs = now.getTime() + (5.5 * 60 * 60 * 1000) + (offsetDays * 86400000);\n  return new Date(istMs).toISOString().slice(0, 10);\n}\n\nfunction formatISTTimestamp() {\n  const istMs = Date.now() + (5.5 * 60 * 60 * 1000);\n  return new Date(istMs).toISOString().replace('T', ' ').slice(0, 19) + ' IST';\n}\n\nfunction upsertLeadCsv(lead) {\n  const headers = ['phone','name','language','customer_type','product','district','herd_or_acres','status','created_at','followup_due','followup_sent','followup_sent_at'];\n  let rows = [];\n  if (fs.existsSync(leadsPath)) {\n    const content = fs.readFileSync(leadsPath, 'utf8').trim();\n    const lines = content.split(/\\r?\\n/).filter(Boolean);\n    if (lines.length > 1) {\n      for (let i = 1; i < lines.length; i++) {\n        // Simple CSV parser supporting quoted commas\n        const cols = [];\n        let cur = '', inQ = false;\n        for (let c = 0; c < lines[i].length; c++) {\n          const ch = lines[i][c];\n          if (ch === '\"') {\n            if (inQ && lines[i][c+1] === '\"') { cur += '\"'; c++; } else { inQ = !inQ; }\n          } else if (ch === ',' && !inQ) { cols.push(cur); cur = ''; } else { cur += ch; }\n        }\n        cols.push(cur);\n        const obj = {};\n        headers.forEach((h, idx) => obj[h] = cols[idx] || '');\n        rows.push(obj);\n      }\n    }\n  }\n  const idx = rows.findIndex(r => r.phone === lead.phone);\n  if (idx >= 0) {\n    rows[idx] = lead;\n  } else {\n    rows.push(lead);\n  }\n  const outLines = [headers.join(',')];\n  for (const r of rows) {\n    outLines.push(headers.map(h => csvEscape(r[h])).join(','));\n  }\n  fs.writeFileSync(leadsPath, outLines.join('\\n') + '\\n', 'utf8');\n}\n\nif (s.step === 'LANGUAGE' && userInput !== 'lang_en' && userInput !== 'lang_te') {\n  s.step = 'WAIT_LANGUAGE';\n  sendPayload = {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'interactive',\n    interactive: {\n      type: 'button',\n      body: { text: '🙏 Welcome to *Vishva Agrovet (NutriRich)*!\\nదయచేసి మీ భాషను ఎంచుకోండి / Please choose your language:' },\n      action: {\n        buttons: [\n          { type: 'reply', reply: { id: 'lang_en', title: 'English' } },\n          { type: 'reply', reply: { id: 'lang_te', title: 'తెలుగు (Telugu)' } }\n        ]\n      }\n    }\n  };\n} else if (s.step === 'WAIT_LANGUAGE' || userInput === 'lang_en' || userInput === 'lang_te') {\n  s.lang = (userInput === 'lang_te') ? 'te' : 'en';\n  s.step = 'WAIT_PRODUCT';\n  sendPayload = makeMenuPayload(s.lang);\n} else if (s.step === 'WAIT_PRODUCT' && PRODUCT_MAP[userInput]) {\n  const prod = PRODUCT_MAP[userInput];\n  s.product = prod[s.lang];\n  s.customer_type = prod.type;\n  s.product_id = userInput;\n  s.step = 'WAIT_DISTRICT';\n  sendPayload = {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'text',\n    text: {\n      body: s.lang === 'te'\n        ? `మీరు *${s.product}* ఎంచుకున్నారు.\\n\\nదయచేసి మీ *జిల్లా & మండలం* పేరు పంపండి (ఉదా: నిజామాబాద్ / డిచ్‌పల్లి):`\n        : `Great choice: *${s.product}*.\\n\\nPlease reply with your *District & Mandal* (e.g. Nizamabad / Karimnagar):`\n    }\n  };\n} else if (s.step === 'WAIT_DISTRICT' && rawText.length > 0) {\n  s.district = rawText;\n  s.step = 'WAIT_QUANTITY';\n  const isDealer = s.product_id === 'type_dealer';\n  sendPayload = {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'text',\n    text: {\n      body: s.lang === 'te'\n        ? (isDealer ? 'మీ *షాప్/బిజినెస్ పేరు & నెలవారీ ఆర్డర్ (MT)* పంపండి:' : 'మీ వద్ద ఉన్న *పశువుల సంఖ్య లేదా ఎకరాల వివరాలను* పంపండి:')\n        : (isDealer ? 'Please share your *Shop/Firm Name & expected monthly volume (MT)*:' : 'How many *Cows/Buffaloes* (or *Acres* for Organics) do you have?')\n    }\n  };\n} else if (s.step === 'WAIT_QUANTITY' && rawText.length > 0) {\n  s.herd_or_acres = rawText;\n  const followupDays = Number(cfg.followup_days || 7);\n  const leadRecord = {\n    phone,\n    name: s.name || profileName,\n    language: s.lang.toUpperCase(),\n    customer_type: s.customer_type || 'Farmer',\n    product: s.product || 'General',\n    district: s.district || '',\n    herd_or_acres: s.herd_or_acres || '',\n    status: 'New',\n    created_at: formatISTTimestamp(),\n    followup_due: formatISTDate(followupDays),\n    followup_sent: 'No',\n    followup_sent_at: ''\n  };\n  upsertLeadCsv(leadRecord);\n  sendPayload = {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'text',\n    text: {\n      body: s.lang === 'te'\n        ? `✅ ధన్యవాదాలు *${leadRecord.name}* గారు!\\n\\nమీ వివరాలు నమోదు చేయబడ్డాయి:\\n• ఉత్పత్తి: ${leadRecord.product}\\n• ప్రాంతం: ${leadRecord.district}\\n• వివరాలు: ${leadRecord.herd_or_acres}\\n\\nమా నిజామాబాద్/హైదరాబాద్ బృందం త్వరలో మీకు కాల్ చేస్తుంది. (మళ్ళీ ప్రారంభించడానికి *Hi* అని పంపండి)`\n        : `✅ Thank you, *${leadRecord.name}*!\\n\\nYour inquiry has been saved:\\n• Interest: ${leadRecord.product}\\n• Location: ${leadRecord.district}\\n• Scale: ${leadRecord.herd_or_acres}\\n\\nOur team will connect you with the nearest NutriRich dealer/manager shortly. (Reply *Hi* anytime to restart)`\n    }\n  };\n  if (cfg.sales_rep_phone && String(cfg.sales_rep_phone).trim() !== '') {\n    repAlertPayload = {\n      messaging_product: 'whatsapp',\n      to: String(cfg.sales_rep_phone).trim(),\n      type: 'text',\n      text: { body: `🔔 New Vishva Lead\\nName: ${leadRecord.name}\\nPhone: ${leadRecord.phone}\\nType: ${leadRecord.customer_type}\\nProduct: ${leadRecord.product}\\nDistrict: ${leadRecord.district}\\nScale: ${leadRecord.herd_or_acres}` }\n    };\n  }\n  sessions[phone] = { step: 'LANGUAGE', lang: s.lang, name: profileName };\n} else if (userInput === 'fu_quote' || userInput === 'fu_call' || userInput === 'fu_bought') {\n  sendPayload = {\n    messaging_product: 'whatsapp',\n    to: phone,\n    type: 'text',\n    text: {\n      body: userInput === 'fu_bought'\n        ? '🙏 Thank you for choosing NutriRich! Reply *Hi* anytime when you need your next batch.'\n        : '✅ Noted! Our Vishva Agrovet regional manager has been notified and will reach out with today\\'s bulk pricing.'\n    }\n  };\n} else {\n  // Fallback: re-show menu\n  s.step = 'WAIT_PRODUCT';\n  sendPayload = makeMenuPayload(s.lang || 'en');\n}\n\nfs.writeFileSync(sessionsPath, JSON.stringify(sessions, null, 2), 'utf8');\n\nconst outputs = [];\nif (sendPayload) {\n  outputs.push({\n    json: {\n      apiUrl: `https://graph.facebook.com/${cfg.meta_api_version || 'v21.0'}/${cfg.meta_phone_number_id}/messages`,\n      accessToken: cfg.meta_access_token,\n      payload: sendPayload\n    }\n  });\n}\nif (repAlertPayload) {\n  outputs.push({\n    json: {\n      apiUrl: `https://graph.facebook.com/${cfg.meta_api_version || 'v21.0'}/${cfg.meta_phone_number_id}/messages`,\n      accessToken: cfg.meta_access_token,\n      payload: repAlertPayload\n    }\n  });\n}\nreturn outputs;"
+      },
+      "id": "a1111111-1111-4111-8111-111111111105",
+      "name": "Process Bilingual Bot & Save CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.accessToken }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111106",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Verify (GET)": {
+      "main": [[{ "node": "Verify Token Check", "type": "main", "index": 0 }]]
+    },
+    "Verify Token Check": {
+      "main": [[{ "node": "Respond Challenge", "type": "main", "index": 0 }]]
+    },
+    "WhatsApp Webhook (POST)": {
+      "main": [[{ "node": "Process Bilingual Bot & Save CSV", "type": "main", "index": 0 }]]
+    },
+    "Process Bilingual Bot & Save CSV": {
+      "main": [[{ "node": "Send WhatsApp Reply", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

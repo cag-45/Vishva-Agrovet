@@ -1,0 +1,28 @@
+package com.zeltrio.vishva.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Configuration properties bound from application.yml / environment variables.
+ */
+@ConfigurationProperties(prefix = "vishva")
+public record VishvaProperties(
+        MetaProperties meta,
+        String salesRepPhone,
+        int followupDays
+) {
+    public record MetaProperties(
+            String phoneNumberId,
+            String accessToken,
+            String verifyToken,
+            String appSecret,
+            String apiVersion,
+            String templateEn,
+            String templateTe
+    ) {
+        public boolean isConfigured() {
+            return phoneNumberId != null && !phoneNumberId.isBlank() && !phoneNumberId.startsWith("PASTE_")
+                    && accessToken != null && !accessToken.isBlank() && !accessToken.startsWith("PASTE_");
+        }
+    }
+}

@@ -1,0 +1,7 @@
+wa.vishvaagrovet.com {
+    reverse_proxy vishva-wa-java:8080
+}
+
+leads.vishvaagrovet.com {
+    reverse_proxy nocodb:8080
+}
