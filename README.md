@@ -15,7 +15,15 @@ This folder gives you an **instant, zero-install, ₹0 local demo** powered by N
 
 ---
 
-## How to Run the Demo Right Now
+## Live Web Demo via GitHub Pages
+
+1. On GitHub, open **Settings → Pages** in `cag-45/Vishva-Agrovet`.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select **`main`** and **`/ (root)`**, and click **Save**.
+3. Open **`https://cag-45.github.io/Vishva-Agrovet/`** to use the interactive WhatsApp simulator, lead spreadsheet, Day-7 follow-up flow, and CSV export directly in the browser.
+
+---
+
+## How to Run the Demo Locally
 
 ### Mode A: Offline Browser Demo (Works Immediately — No Meta Account Needed)
 1. Right-click `start-demo.ps1` → **Run with PowerShell** (or run `node demo-server.js` in PowerShell).

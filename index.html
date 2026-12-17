@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vishva Agrovet — NutriRich WhatsApp Automation</title>
+<style>
+  :root {
+    --bg: #f5f7f6;
+    --card: #ffffff;
+    --border: #e1e7e3;
+    --text: #15221b;
+    --muted: #607066;
+    --green: #174e31;
+    --green-dark: #103823;
+    --green-soft: #eaf4ee;
+    --amber: #9a6700;
+    --amber-soft: #fff8e6;
+    --wa-bg: #efeae2;
+    --wa-head: #075e54;
+    --wa-user: #d9fdd3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  .header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 9px;
+    background: var(--green); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+  }
+  .title { font-size: 17px; font-weight: 700; }
+  .subtitle { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mode-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    border: 1px solid #cce3d5;
+  }
+  .mode-pill.browser {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: #f0dfa8;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { background: #f2f5f3; }
+  .btn.primary { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn.primary:hover { background: var(--green-dark); }
+  .btn.sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 28px; }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 850px) { .steps { grid-template-columns: 1fr; } }
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--green-soft); color: var(--green);
+    font-weight: 700; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-title { font-size: 13.5px; font-weight: 700; }
+  .step-desc { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Phone WhatsApp Panel */
+  .wa-head {
+    background: var(--wa-head);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wa-profile { display: flex; align-items: center; gap: 10px; }
+  .wa-pic {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #d8f3dc; color: #075e54;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+  }
+  .wa-chat {
+    background: var(--wa-bg);
+    height: 410px;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .bubble {
+    max-width: 86%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+  }
+  .bubble.bot { background: #fff; align-self: flex-start; border-top-left-radius: 2px; }
+  .bubble.user { background: var(--wa-user); align-self: flex-end; border-top-right-radius: 2px; }
+  .wa-options { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .wa-opt-btn {
+    background: #fff;
+    border: 1px solid #c9dcd1;
+    color: #075e54;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .wa-opt-btn:hover { background: #eef7f2; }
+  .wa-input-bar {
+    padding: 10px 12px;
+    background: #f0f2f5;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  .wa-input-bar input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 13px;
+    outline: none;
+  }
+  .wa-contact-bar {
+    padding: 8px 14px;
+    background: #fafcfb;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .wa-contact-bar input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    width: 130px;
+  }
+
+  /* Spreadsheet Table */
+  .stats-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: #f6f8f7;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 11px 14px;
+    background: #fafcfb;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #eef2ef;
+    vertical-align: middle;
+  }
+  tr:hover td { background: #fbfdfc; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .badge.pending { background: var(--amber-soft); color: var(--amber); }
+  .badge.sent { background: var(--green-soft); color: var(--green); }
+  .badge.muted { background: #eef1ef; color: var(--muted); }
+  .status-select {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 24px;
+    background: var(--green);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.14);
+    display: none;
+    z-index: 999;
+  }
+</style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <div class="logo">VA</div>
+      <div>
+        <div class="title">Vishva Agrovet (NutriRich) — WhatsApp Lead Automation</div>
+        <div class="subtitle">Private server data storage &bull; Bilingual farmer &amp; dealer replies &bull; Automated 7-day follow-up</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="mode-pill" id="modeBadge">Checking mode...</span>
+      <a class="btn" id="btnExportCsv" href="/api/export.csv">Download Excel (.csv)</a>
+      <button type="button" class="btn" id="btnReset">Reset Sample Data</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="steps">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title">Instant WhatsApp Reply (24/7)</div>
+          <div class="step-desc">Farmers &amp; dealers reply in English or Telugu and select Silage, TMR, Organics, or Dealership.</div>
+        </div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title">Saved Directly on Your Server</div>
+          <div class="step-desc">Every inquiry is saved into your private spreadsheet immediately—no third-party clouds.</div>
+        </div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title">Automatic 7-Day Follow-Up</div>
+          <div class="step-desc">Unconverted leads automatically get a Day-7 WhatsApp follow-up. Converted leads are skipped.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>1. WhatsApp Chat</h2>
+            <div class="card-sub">Click "Start Chat" to test a live inquiry</div>
+          </div>
+          <button type="button" class="btn primary sm" id="btnStartChat">Start Chat ("Hi")</button>
+        </div>
+        <div class="wa-contact-bar">
+          <span>Farmer Name:</span>
+          <input id="simName" value="Ramesh Dairy Farm" />
+          <input id="simPhone" value="919876543210" style="width:108px;" />
+        </div>
+        <div class="wa-head">
+          <div class="wa-profile">
+            <div class="wa-pic">VA</div>
+            <div>
+              <div style="font-size:13.5px;font-weight:700;">Vishva Agrovet (NutriRich)</div>
+              <div style="font-size:11px;opacity:0.85;">WhatsApp Business Account</div>
+            </div>
+          </div>
+          <span style="font-size:11px;opacity:0.85;">Online</span>
+        </div>
+        <div id="chatBox" class="wa-chat">
+          <div class="bubble bot">Click <b>Start Chat ("Hi")</b> above or type <b>Hi</b> below to see the automated farmer experience.</div>
+        </div>
+        <div class="wa-input-bar">
+          <input id="simInput" placeholder="Type Hi, district, or herd size..." />
+          <button type="button" class="btn primary sm" id="btnSendMsg">Send</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>2. Live Lead Spreadsheet (Private Server)</h2>
+            <div class="card-sub">Leads appear here automatically and can be exported to Excel anytime</div>
+          </div>
+          <div class="stats-row">
+            <span class="stat-pill" id="statTotal">0 Leads</span>
+            <span class="stat-pill" id="statConverted">0 Converted</span>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Farmer / Dealer</th>
+                <th>Product Interest</th>
+                <th>Location &amp; Scale</th>
+                <th>Status</th>
+                <th>7-Day Follow-Up</th>
+              </tr>
+            </thead>
+            <tbody id="leadsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  var STATUS_OPTIONS = ['New', 'Contacted', 'Quoted', 'Converted', 'Closed', 'Opt-Out'];
+  var CSV_HEADERS = [
+    'phone', 'name', 'language', 'customer_type', 'product',
+    'district', 'assigned_desk', 'herd_or_acres', 'status',
+    'created_at', 'followup_due', 'followup_sent', 'followup_sent_at'
+  ];
+  var PRODUCT_MAP = {
+    prod_silage: { en: 'NutriRich Maize Silage (100kg/400kg)', te: 'న్యూట్రిరిచ్ సైలేజ్ (100kg/400kg)', type: 'Dairy Farmer' },
+    prod_tmr: { en: 'NutriRich TMR Dairy Feed (Premium/Gold)', te: 'న్యూట్రిరిచ్ TMR దాణా', type: 'Dairy Farmer' },
+    prod_organics: { en: 'NutriRich Organics & Crop Inputs', te: 'న్యూట్రిరిచ్ ఆర్గానిక్స్ ఎరువులు', type: 'Crop Farmer' },
+    type_dealer: { en: 'Dealership Inquiry (200+ Network)', te: 'డీలర్‌షిప్ విచారణ', type: 'Prospective Dealer' },
+    talk_sales: { en: 'Direct Sales Callback', te: 'సేల్స్ టీమ్ కాల్‌బ్యాక్', type: 'General Inquiry' }
+  };
+
+  var STORAGE_LEADS_KEY = 'vishva_demo_leads_v1';
+  var STORAGE_SESSIONS_KEY = 'vishva_demo_sessions_v1';
+  var toastTimer = null;
+  var backendMode = 'detecting';
+  var pollTimer = null;
+  var memoryStore = { leads: null, sessions: {} };
+
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.style.display = 'none'; }, 3000);
+  }
+
+  function setMode(mode) {
+    backendMode = mode;
+    var badge = document.getElementById('modeBadge');
+    if (mode === 'server') {
+      badge.textContent = 'Live Server Connected';
+      badge.className = 'mode-pill';
+    } else {
+      badge.textContent = 'Interactive Web Demo';
+      badge.className = 'mode-pill browser';
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+  }
+
+  function escHtml(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatISTDate(offsetDays) {
+    var istMs = Date.now() + (5.5 * 60 * 60 * 1000) + ((offsetDays || 0) * 86400000);
+    return new Date(istMs).toISOString().slice(0, 10);
+  }
+
+  function formatISTTimestamp(offsetDays) {
+    var istMs = Date.now() + (5.5 * 60 * 60 * 1000) + ((offsetDays || 0) * 86400000);
+    return new Date(istMs).toISOString().replace('T', ' ').slice(0, 19) + ' IST';
+  }
+
+  function assignRegionalDesk(districtRaw) {
+    var d = String(districtRaw || '').toLowerCase();
+    if (/nizamabad|kamareddy|karimnagar|adilabad|jagtial|nirmal|mancherial|dichpally/.test(d)) {
+      return 'Nizamabad Plant Desk';
+    }
+    if (/hyderabad|rangareddy|medak|sangareddy|siddipet|vikarabad|kondapur/.test(d)) {
+      return 'Hyderabad Kondapur HO';
+    }
+    if (/guntur|vijayawada|krishna|prakasam|nellore|ongole|east godavari|west godavari|vizag|kurnool|tirupati/.test(d)) {
+      return 'Andhra Pradesh Desk';
+    }
+    if (/warangal|khammam|nalgonda|suryapet|mahabubnagar/.test(d)) {
+      return 'Telangana South Desk';
+    }
+    return 'Central Dispatch Desk';
+  }
+
+  function getSeedLeads() {
+    return [
+      {
+        phone: '919440128731',
+        name: 'Srinivas Reddy (Sri Sai Dairy)',
+        language: 'TE',
+        customer_type: 'Dairy Farmer',
+        product: 'న్యూట్రిరిచ్ సైలేజ్ (100kg/400kg)',
+        district: 'Karimnagar / Choppadandi',
+        assigned_desk: 'Nizamabad Plant Desk',
+        herd_or_acres: '28 Buffaloes (400 kg bales)',
+        status: 'Quoted',
+        created_at: formatISTTimestamp(-7),
+        followup_due: formatISTDate(0),
+        followup_sent: 'No',
+        followup_sent_at: ''
+      },
+      {
+        phone: '919848219044',
+        name: 'Venkateswara Agro Agencies',
+        language: 'EN',
+        customer_type: 'Prospective Dealer',
+        product: 'Dealership Inquiry (200+ Network)',
+        district: 'Guntur / Tenali',
+        assigned_desk: 'Andhra Pradesh Desk',
+        herd_or_acres: '15 MT / month initial requirement',
+        status: 'New',
+        created_at: formatISTTimestamp(-2),
+        followup_due: formatISTDate(5),
+        followup_sent: 'No',
+        followup_sent_at: ''
+      },
+      {
+        phone: '919949305512',
+        name: 'Maheshwar Rao',
+        language: 'EN',
+        customer_type: 'Dairy Farmer',
+        product: 'NutriRich TMR Dairy Feed (Premium/Gold)',
+        district: 'Nizamabad / Dichpally',
+        assigned_desk: 'Nizamabad Plant Desk',
+        herd_or_acres: '14 HF Cows (TMR Premium 19%)',
+        status: 'Converted',
+        created_at: formatISTTimestamp(-9),
+        followup_due: formatISTDate(-2),
+        followup_sent: 'No',
+        followup_sent_at: ''
+      }
+    ];
+  }
+
+  function readStorageJson(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeStorageJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) {
+      // Fallback to in-memory store if storage is restricted
+    }
+  }
+
+  function readBrowserLeads() {
+    var stored = readStorageJson(STORAGE_LEADS_KEY, null);
+    if (Array.isArray(stored)) {
+      memoryStore.leads = stored;
+      return stored;
+    }
+    if (!Array.isArray(memoryStore.leads)) {
+      memoryStore.leads = getSeedLeads();
+      writeStorageJson(STORAGE_LEADS_KEY, memoryStore.leads);
+    }
+    return memoryStore.leads;
+  }
+
+  function writeBrowserLeads(rows) {
+    memoryStore.leads = rows;
+    writeStorageJson(STORAGE_LEADS_KEY, rows);
+  }
+
+  function readBrowserSessions() {
+    var stored = readStorageJson(STORAGE_SESSIONS_KEY, null);
+    if (stored && typeof stored === 'object') {
+      memoryStore.sessions = stored;
+      return stored;
+    }
+    return memoryStore.sessions || {};
+  }
+
+  function writeBrowserSessions(sessions) {
+    memoryStore.sessions = sessions;
+    writeStorageJson(STORAGE_SESSIONS_KEY, sessions);
+  }
+
+  function upsertBrowserLead(lead) {
+    var rows = readBrowserLeads().slice();
+    var idx = rows.findIndex(function (r) { return r.phone === lead.phone; });
+    if (idx >= 0) rows[idx] = lead;
+    else rows.unshift(lead);
+    writeBrowserLeads(rows);
+  }
+
+  function makeMenuPayload(phone, lang) {
+    if (lang === 'te') {
+      return {
+        messaging_product: 'whatsapp',
+        to: phone,
+        type: 'interactive',
+        interactive: {
+          type: 'list',
+          header: { type: 'text', text: 'విశ్వ ఆగ్రోవెట్ (NutriRich)' },
+          body: { text: 'నమస్కారం! దయచేసి మీకు అవసరమైన విభాగాన్ని ఎంచుకోండి:' },
+          footer: { text: 'నిజామాబాద్ & హైదరాబాద్ ప్లాంట్' },
+          action: {
+            button: 'విభాగాలు చూడండి',
+            sections: [{
+              title: 'NutriRich ఉత్పత్తులు & డీలర్‌షిప్',
+              rows: [
+                { id: 'prod_silage', title: 'NutriRich సైలేజ్', description: '100 kg & 400 kg బేల్స్ (18 నెలల నిల్వ)' },
+                { id: 'prod_tmr', title: 'NutriRich TMR దాణా', description: 'ప్రీమియం 19% & గోల్డ్ 14% ప్రోటీన్ (50 kg)' },
+                { id: 'prod_organics', title: 'NutriRich ఆర్గానిక్స్', description: 'వరి, పసుపు పంటల కోసం సేంద్రీయ ఎరువు' },
+                { id: 'type_dealer', title: 'డీలర్‌గా చేరండి', description: '200+ డీలర్ల నెట్‌వర్క్‌లో భాగస్వామి అవ్వండి' },
+                { id: 'talk_sales', title: 'సేల్స్ కాల్ బ్యాక్', description: 'నేరుగా సేల్స్ ప్రతినిధితో మాట్లాడండి' }
+              ]
+            }]
+          }
+        }
+      };
+    }
+    return {
+      messaging_product: 'whatsapp',
+      to: phone,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        header: { type: 'text', text: 'Vishva Agrovet (NutriRich)' },
+        body: { text: 'Welcome! Please select a product or dealership option below:' },
+        footer: { text: 'Nizamabad Plant & Hyderabad Office' },
+        action: {
+          button: 'View Options',
+          sections: [{
+            title: 'NutriRich Products & Dealership',
+            rows: [
+              { id: 'prod_silage', title: 'NutriRich Silage', description: '100 kg & 400 kg round bales (18-mo shelf life)' },
+              { id: 'prod_tmr', title: 'NutriRich TMR Feed', description: 'TMR Premium (19% protein) & Gold (14%)' },
+              { id: 'prod_organics', title: 'NutriRich Organics', description: 'Enriched organic manure for paddy & turmeric' },
+              { id: 'type_dealer', title: 'Become a Dealer', description: 'Join our 200+ Telangana & AP dealer network' },
+              { id: 'talk_sales', title: 'Talk to Sales Team', description: 'Request an instant callback' }
+            ]
+          }]
+        }
+      }
+    };
+  }
+
+  function buildFollowupPayload(lead) {
+    var isTe = (lead.language || '').toUpperCase() === 'TE';
+    return {
+      messaging_product: 'whatsapp',
+      to: lead.phone,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: {
+          text: isTe
+            ? 'నమస్కారం *' + lead.name + '* గారు, 7 రోజుల క్రితం మీరు *' + lead.product + '* గురించి సంప్రదించారు. మీకు తాజా ధర లేదా దగ్గరలోని డీలర్ వివరాలు కావాలా?'
+            : 'Hello *' + lead.name + '*, following up from *Vishva Agrovet (NutriRich)* regarding your *' + lead.product + '* inquiry from 7 days ago. Would you like today\'s rate or nearest dealer details?'
+        },
+        action: {
+          buttons: [
+            { type: 'reply', reply: { id: 'fu_quote', title: isTe ? 'ధర వివరాలు కావాలి' : 'Get Price Quote' } },
+            { type: 'reply', reply: { id: 'fu_call', title: isTe ? 'నాకు కాల్ చేయండి' : 'Call Me' } },
+            { type: 'reply', reply: { id: 'fu_bought', title: isTe ? 'కొనుగోలు చేశాను' : 'Already Purchased' } }
+          ]
+        }
+      }
+    };
+  }
+
+  function simulateBrowserTurn(phone, profileName, userInput, rawText) {
+    var sessions = readBrowserSessions();
+    var normalized = String(userInput || '').toLowerCase().trim();
+    var resetWords = ['hi', 'hello', 'hey', 'menu', 'start', 'namaste', 'నమస్కారం'];
+
+    if (!sessions[phone] || resetWords.indexOf(normalized) !== -1) {
+      sessions[phone] = { step: 'LANGUAGE', lang: 'en', name: profileName || 'Farmer/Dealer' };
+    }
+
+    var s = sessions[phone];
+    var replyPayload = null;
+
+    if (['fu_quote', 'fu_call', 'fu_bought', 'fu_optout'].indexOf(normalized) !== -1) {
+      var rows = readBrowserLeads().slice();
+      var row = rows.find(function (r) { return r.phone === phone; });
+      if (row) {
+        if (normalized === 'fu_bought') row.status = 'Converted';
+        else if (normalized === 'fu_optout') row.status = 'Opt-Out';
+        else row.status = 'Contacted';
+        writeBrowserLeads(rows);
+      }
+      var isTe = (s.lang || (row && row.language === 'TE' ? 'te' : 'en')) === 'te';
+      var replyText = '';
+      if (normalized === 'fu_bought') {
+        replyText = isTe
+          ? 'ధన్యవాదాలు! మీరు NutriRich ఎంచుకున్నందుకు సంతోషం. తదుపరి ఆర్డర్ కోసం ఎప్పుడైనా *Hi* అని పంపండి.'
+          : 'Thank you for choosing NutriRich! Reply *Hi* anytime when you need your next batch.';
+      } else if (normalized === 'fu_optout') {
+        replyText = isTe
+          ? 'మీరు ఆటోమేటిక్ అప్‌డేట్స్ నిలిపివేశారు. ధన్యవాదాలు.'
+          : 'You have been unsubscribed from automated follow-up reminders.';
+      } else {
+        replyText = isTe
+          ? 'మీ అభ్యర్థన నమోదైంది. మా ప్రాంతీయ సేల్స్ మేనేజర్ ఈరోజు ధర వివరాలతో త్వరలో కాల్ చేస్తారు.'
+          : 'Noted. Our Vishva Agrovet regional manager has been notified and will call with today\'s bulk pricing.';
+      }
+      replyPayload = { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: replyText } };
+    } else if (s.step === 'COMPLETED') {
+      replyPayload = null;
+    } else if (s.step === 'LANGUAGE' && normalized !== 'lang_en' && normalized !== 'lang_te') {
+      s.step = 'WAIT_LANGUAGE';
+      replyPayload = {
+        messaging_product: 'whatsapp',
+        to: phone,
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: 'Welcome to *Vishva Agrovet (NutriRich)*.\nదయచేసి మీ భాషను ఎంచుకోండి / Please choose your language:' },
+          action: {
+            buttons: [
+              { type: 'reply', reply: { id: 'lang_en', title: 'English' } },
+              { type: 'reply', reply: { id: 'lang_te', title: 'తెలుగు (Telugu)' } }
+            ]
+          }
+        }
+      };
+    } else if (s.step === 'WAIT_LANGUAGE' || normalized === 'lang_en' || normalized === 'lang_te') {
+      s.lang = normalized === 'lang_te' ? 'te' : 'en';
+      s.step = 'WAIT_PRODUCT';
+      replyPayload = makeMenuPayload(phone, s.lang);
+    } else if (s.step === 'WAIT_PRODUCT' && PRODUCT_MAP[normalized]) {
+      var prod = PRODUCT_MAP[normalized];
+      s.product = prod[s.lang];
+      s.customer_type = prod.type;
+      s.product_id = normalized;
+      s.step = 'WAIT_DISTRICT';
+      replyPayload = {
+        messaging_product: 'whatsapp',
+        to: phone,
+        type: 'text',
+        text: {
+          body: s.lang === 'te'
+            ? 'మీరు *' + s.product + '* ఎంచుకున్నారు.\n\nదయచేసి మీ *జిల్లా & మండలం* పేరు పంపండి (ఉదా: నిజామాబాద్ / డిచ్‌పల్లి):'
+            : 'You selected *' + s.product + '*.\n\nPlease reply with your *District & Mandal* (e.g. Nizamabad / Karimnagar):'
+        }
+      };
+    } else if (s.step === 'WAIT_DISTRICT' && String(rawText || '').trim().length > 0) {
+      s.district = String(rawText).trim();
+      s.step = 'WAIT_QUANTITY';
+      var isDealer = s.product_id === 'type_dealer';
+      replyPayload = {
+        messaging_product: 'whatsapp',
+        to: phone,
+        type: 'text',
+        text: {
+          body: s.lang === 'te'
+            ? (isDealer ? 'మీ *షాప్/బిజినెస్ పేరు & నెలవారీ ఆర్డర్ (MT)* పంపండి:' : 'మీ వద్ద ఉన్న *పశువుల సంఖ్య లేదా ఎకరాల వివరాలను* పంపండి:')
+            : (isDealer ? 'Please share your *Shop/Firm Name & expected monthly volume (MT)*:' : 'How many *Cows/Buffaloes* (or *Acres* for Organics) do you have?')
+        }
+      };
+    } else if (s.step === 'WAIT_QUANTITY' && String(rawText || '').trim().length > 0) {
+      s.herd_or_acres = String(rawText).trim();
+      var assignedDesk = assignRegionalDesk(s.district);
+      var lead = {
+        phone: phone,
+        name: s.name || profileName || 'Farmer/Dealer',
+        language: s.lang.toUpperCase(),
+        customer_type: s.customer_type || 'Farmer',
+        product: s.product || 'General',
+        district: s.district || '',
+        assigned_desk: assignedDesk,
+        herd_or_acres: s.herd_or_acres || '',
+        status: 'New',
+        created_at: formatISTTimestamp(0),
+        followup_due: formatISTDate(7),
+        followup_sent: 'No',
+        followup_sent_at: ''
+      };
+      upsertBrowserLead(lead);
+      replyPayload = {
+        messaging_product: 'whatsapp',
+        to: phone,
+        type: 'text',
+        text: {
+          body: s.lang === 'te'
+            ? 'ధన్యవాదాలు *' + lead.name + '* గారు!\n\nమీ వివరాలు నమోదు చేయబడ్డాయి:\n• ఉత్పత్తి: ' + lead.product + '\n• ప్రాంతం: ' + lead.district + '\n• వివరాలు: ' + lead.herd_or_acres + '\n• విభాగం: ' + assignedDesk + '\n\nమా ప్రతినిధి త్వరలో మీకు కాల్ చేస్తారు. (మళ్ళీ మెనూ కోసం *Menu* అని పంపండి)'
+            : 'Thank you, *' + lead.name + '*.\n\nYour inquiry has been logged:\n• Product: ' + lead.product + '\n• Location: ' + lead.district + '\n• Requirement: ' + lead.herd_or_acres + '\n• Assigned Desk: ' + assignedDesk + '\n\nOur regional representative will reach out shortly. (Reply *Menu* anytime to start a new inquiry.)'
+        }
+      };
+      sessions[phone] = { step: 'COMPLETED', lang: s.lang, name: profileName };
+    } else {
+      s.step = 'WAIT_PRODUCT';
+      replyPayload = makeMenuPayload(phone, s.lang || 'en');
+    }
+
+    writeBrowserSessions(sessions);
+    return { ok: true, replyPayload: replyPayload };
+  }
+
+  function browserApiPost(url, bodyObj) {
+    if (url === '/api/simulate') {
+      return Promise.resolve(simulateBrowserTurn(
+        bodyObj.phone || '919876543210',
+        bodyObj.name || 'Ramesh Dairy Farm',
+        bodyObj.inputId || '',
+        bodyObj.rawText || ''
+      ));
+    }
+    if (url === '/api/lead/status') {
+      var rows = readBrowserLeads().slice();
+      var row = rows.find(function (r) { return r.phone === bodyObj.phone; });
+      if (row && STATUS_OPTIONS.indexOf(bodyObj.status) !== -1) {
+        row.status = bodyObj.status;
+        writeBrowserLeads(rows);
+      }
+      return Promise.resolve({ ok: true });
+    }
+    if (url === '/api/send-followup-now') {
+      var allRows = readBrowserLeads().slice();
+      var target = allRows.find(function (r) { return r.phone === bodyObj.phone; });
+      if (!target) return Promise.reject(new Error('Lead not found'));
+      target.followup_due = formatISTDate(0);
+      var payload = buildFollowupPayload(target);
+      target.followup_sent = 'Yes';
+      target.followup_sent_at = formatISTTimestamp(0);
+      writeBrowserLeads(allRows);
+      return Promise.resolve({ ok: true, sentItem: { phone: target.phone, name: target.name, payload: payload } });
+    }
+    if (url === '/api/seed-demo') {
+      writeBrowserLeads(getSeedLeads());
+      writeBrowserSessions({});
+      return Promise.resolve({ ok: true });
+    }
+    return Promise.reject(new Error('Unsupported demo action'));
+  }
+
+  function apiPost(url, bodyObj) {
+    if (backendMode === 'browser') {
+      return browserApiPost(url, bodyObj || {});
+    }
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyObj || {})
+    }).then(function (r) {
+      var ct = r.headers.get('content-type') || '';
+      if (!r.ok || ct.indexOf('application/json') === -1) {
+        throw new Error('Request failed: ' + r.status);
+      }
+      return r.json();
+    }).catch(function () {
+      setMode('browser');
+      return browserApiPost(url, bodyObj || {});
+    });
+  }
+
+  function csvEscape(v) {
+    return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
+  }
+
+  function downloadBrowserCsv() {
+    var rows = readBrowserLeads();
+    var lines = [CSV_HEADERS.join(',')];
+    rows.forEach(function (r) {
+      lines.push(CSV_HEADERS.map(function (h) { return csvEscape(r[h] || ''); }).join(','));
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' });
+    var blobUrl = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = 'vishva-agrovet-leads-' + formatISTDate(0) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 1000);
+  }
+
+  function appendBubble(text, cls, buttons) {
+    var box = document.getElementById('chatBox');
+    var div = document.createElement('div');
+    div.className = 'bubble ' + cls;
+    div.textContent = text;
+    if (buttons && buttons.length) {
+      var wrap = document.createElement('div');
+      wrap.className = 'wa-options';
+      buttons.forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wa-opt-btn';
+        btn.textContent = b.title;
+        btn.addEventListener('click', function () {
+          sendMessage(b.id, b.title);
+        });
+        wrap.appendChild(btn);
+      });
+      div.appendChild(wrap);
+    }
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderBotPayload(p) {
+    if (!p) return;
+    if (p.type === 'text' && p.text) {
+      appendBubble(p.text.body, 'bot');
+    } else if (p.type === 'interactive' && p.interactive) {
+      var inter = p.interactive;
+      if (inter.type === 'button') {
+        var btns = (inter.action && inter.action.buttons ? inter.action.buttons : []).map(function (x) {
+          return { id: x.reply.id, title: x.reply.title };
+        });
+        appendBubble((inter.body && inter.body.text) || '', 'bot', btns);
+      } else if (inter.type === 'list') {
+        var rows = (inter.action && inter.action.sections && inter.action.sections[0] && inter.action.sections[0].rows ? inter.action.sections[0].rows : []).map(function (r) {
+          return { id: r.id, title: r.title + ' — ' + (r.description || '') };
+        });
+        var headerText = inter.header && inter.header.text ? inter.header.text + '\n' : '';
+        appendBubble(headerText + ((inter.body && inter.body.text) || ''), 'bot', rows);
+      }
+    }
+  }
+
+  function sendMessage(forcedId, forcedLabel) {
+    var input = document.getElementById('simInput');
+    var text = forcedLabel || input.value.trim();
+    var id = forcedId || text;
+    if (!id) return;
+    if (!forcedLabel) input.value = '';
+    if (id.toLowerCase() === 'hi') {
+      document.getElementById('chatBox').innerHTML = '';
+    }
+    appendBubble(text, 'user');
+
+    apiPost('/api/simulate', {
+      phone: document.getElementById('simPhone').value.trim() || '919876543210',
+      name: document.getElementById('simName').value.trim() || 'Ramesh Dairy Farm',
+      inputId: id,
+      rawText: text
+    }).then(function (data) {
+      if (data.replyPayload) {
+        renderBotPayload(data.replyPayload);
+      }
+      loadLeads();
+    }).catch(function (err) {
+      showToast('Error: ' + err.message);
+    });
+  }
+
+  function renderTable(leads) {
+    var tbody = document.getElementById('leadsBody');
+    document.getElementById('statTotal').textContent = leads.length + (leads.length === 1 ? ' Lead' : ' Leads');
+    var convertedCount = leads.filter(function (l) { return l.status === 'Converted'; }).length;
+    document.getElementById('statConverted').textContent = convertedCount + ' Converted';
+
+    if (!leads.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#607066;padding:28px;">No enquiries yet. Click "Start Chat (Hi)" on the left to add a lead.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    leads.forEach(function (l) {
+      var tr = document.createElement('tr');
+
+      var tdContact = document.createElement('td');
+      tdContact.innerHTML = '<strong>' + escHtml(l.name) + '</strong><div class="sub">' + escHtml(l.phone) + ' &bull; ' + escHtml(l.language) + '</div>';
+      tr.appendChild(tdContact);
+
+      var tdProd = document.createElement('td');
+      tdProd.innerHTML = '<div>' + escHtml(l.product) + '</div><div class="sub">' + escHtml(l.customer_type) + '</div>';
+      tr.appendChild(tdProd);
+
+      var tdLoc = document.createElement('td');
+      var deskSuffix = l.assigned_desk ? ' &bull; ' + escHtml(l.assigned_desk) : '';
+      tdLoc.innerHTML = '<div>' + escHtml(l.district) + '</div><div class="sub">' + escHtml(l.herd_or_acres) + deskSuffix + '</div>';
+      tr.appendChild(tdLoc);
+
+      var tdStatus = document.createElement('td');
+      var sel = document.createElement('select');
+      sel.className = 'status-select';
+      STATUS_OPTIONS.forEach(function (optVal) {
+        var opt = document.createElement('option');
+        opt.value = optVal;
+        opt.textContent = optVal;
+        if (l.status === optVal) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', function () {
+        apiPost('/api/lead/status', { phone: l.phone, status: sel.value }).then(function () {
+          showToast(l.name + ' marked as ' + sel.value);
+          loadLeads();
+        });
+      });
+      tdStatus.appendChild(sel);
+      tr.appendChild(tdStatus);
+
+      var tdFu = document.createElement('td');
+      var isSkipped = ['Converted', 'Closed', 'Opt-Out'].indexOf(l.status) !== -1;
+      if (l.followup_sent === 'Yes') {
+        tdFu.innerHTML = '<span class="badge sent">Follow-Up Sent</span><div class="sub">' + escHtml(l.followup_sent_at || '') + '</div>';
+      } else if (isSkipped) {
+        tdFu.innerHTML = '<span class="badge muted">Skipped (' + escHtml(l.status) + ')</span>';
+      } else {
+        var wrapFu = document.createElement('div');
+        wrapFu.innerHTML = '<span class="badge pending">Due: ' + escHtml(l.followup_due) + '</span>';
+        var btnFu = document.createElement('button');
+        btnFu.type = 'button';
+        btnFu.className = 'btn primary sm';
+        btnFu.style.marginTop = '6px';
+        btnFu.textContent = 'Send Day-7 Follow-Up';
+        btnFu.addEventListener('click', function () {
+          btnFu.disabled = true;
+          btnFu.textContent = 'Sending...';
+          apiPost('/api/send-followup-now', { phone: l.phone }).then(function (res) {
+            if (res.sentItem && res.sentItem.payload) {
+              document.getElementById('simPhone').value = l.phone;
+              document.getElementById('simName').value = l.name;
+              renderBotPayload(res.sentItem.payload);
+            }
+            showToast('7-day follow-up sent to ' + l.name);
+            loadLeads();
+          }).catch(function (err) {
+            showToast('Could not send follow-up: ' + err.message);
+            loadLeads();
+          });
+        });
+        tdFu.appendChild(wrapFu);
+        tdFu.appendChild(btnFu);
+      }
+      tr.appendChild(tdFu);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function loadLeads() {
+    if (backendMode === 'browser' || window.location.protocol === 'file:') {
+      if (backendMode !== 'browser') setMode('browser');
+      renderTable(readBrowserLeads());
+      return;
+    }
+    fetch('/api/state', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        var ct = r.headers.get('content-type') || '';
+        if (!r.ok || ct.indexOf('application/json') === -1) {
+          throw new Error('Static host');
+        }
+        return r.json();
+      })
+      .then(function (data) {
+        if (backendMode !== 'server') {
+          setMode('server');
+          if (!pollTimer) pollTimer = setInterval(loadLeads, 6000);
+        }
+        renderTable(data.leads || []);
+      })
+      .catch(function () {
+        setMode('browser');
+        renderTable(readBrowserLeads());
+      });
+  }
+
+  document.getElementById('btnStartChat').addEventListener('click', function () {
+    sendMessage('hi', 'Hi');
+  });
+
+  document.getElementById('btnSendMsg').addEventListener('click', function () {
+    sendMessage();
+  });
+
+  document.getElementById('simInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function () {
+    apiPost('/api/seed-demo', {}).then(function () {
+      document.getElementById('chatBox').innerHTML = '<div class="bubble bot">Click <b>Start Chat ("Hi")</b> above or type <b>Hi</b> below to see the automated farmer experience.</div>';
+      showToast('Sample data restored');
+      loadLeads();
+    });
+  });
+
+  document.getElementById('btnExportCsv').addEventListener('click', function (e) {
+    if (backendMode === 'browser') {
+      e.preventDefault();
+      downloadBrowserCsv();
+      showToast('Exported CSV from demo');
+    }
+  });
+
+  loadLeads();
+})();
+</script>
+</body>
+</html>

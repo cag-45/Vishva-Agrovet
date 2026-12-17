@@ -9,7 +9,7 @@ const CONFIG_PATH = path.join(ROOT_DIR, 'config.json');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const LEADS_PATH = path.join(DATA_DIR, 'leads.csv');
 const SESSIONS_PATH = path.join(DATA_DIR, 'sessions.json');
-const INDEX_HTML_PATH = path.join(ROOT_DIR, 'public', 'index.html');
+const INDEX_HTML_PATH = path.join(ROOT_DIR, 'index.html');
 
 const CSV_HEADERS = [
   'phone', 'name', 'language', 'customer_type', 'product',
