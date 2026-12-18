@@ -30,5 +30,14 @@ vishva:
     api-version: ${META_API_VERSION:v21.0}
     template-en: ${META_TEMPLATE_EN:farmer_7day_followup_en}
     template-te: ${META_TEMPLATE_TE:farmer_7day_followup_te}
+    template-order-en: ${META_TEMPLATE_ORDER_EN:vishva_order_update_en}
+    template-order-te: ${META_TEMPLATE_ORDER_TE:vishva_order_update_te}
+    template-employee-update: ${META_TEMPLATE_EMP_UPDATE:vishva_emp_customer_update}
+    use-templates-for-alerts: ${USE_TEMPLATES_FOR_ALERTS:false}
+  crm:
+    provider: ${CRM_PROVIDER:local}
+    base-url: ${CRM_BASE_URL:}
+    api-key: ${CRM_API_KEY:}
+    webhook-secret: ${CRM_WEBHOOK_SECRET:}
   sales-rep-phone: ${SALES_REP_PHONE:}
   followup-days: ${FOLLOWUP_DAYS:7}

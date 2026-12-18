@@ -1,5 +1,7 @@
 package com.zeltrio.vishva.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zeltrio.vishva.config.VishvaProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,11 +22,15 @@ public class MetaWhatsAppClient {
 
     private static final Logger log = LoggerFactory.getLogger(MetaWhatsAppClient.class);
 
+    public record SendResult(boolean ok, String wamid, String error) {}
+
     private final VishvaProperties properties;
     private final RestClient restClient;
+    private final ObjectMapper objectMapper;
 
-    public MetaWhatsAppClient(VishvaProperties properties) {
+    public MetaWhatsAppClient(VishvaProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
+        this.objectMapper = objectMapper;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(10000);
@@ -35,9 +41,13 @@ public class MetaWhatsAppClient {
     }
 
     public boolean sendPayload(Map<String, Object> payload) {
+        return sendPayloadDetailed(payload).ok();
+    }
+
+    public SendResult sendPayloadDetailed(Map<String, Object> payload) {
         if (!properties.meta().isConfigured()) {
             log.info("Meta credentials not configured; skipping outbound send to {}", payload.get("to"));
-            return true;
+            return new SendResult(true, null, null);
         }
         String path = "/" + properties.meta().apiVersion() + "/" + properties.meta().phoneNumberId() + "/messages";
         try {
@@ -48,20 +58,37 @@ public class MetaWhatsAppClient {
                     .body(payload)
                     .retrieve()
                     .body(String.class);
-            log.info("Meta API sent to {} -> {}", payload.get("to"), response);
-            return true;
+            String wamid = extractWamid(response);
+            log.info("Meta API sent to {} (wamid={})", payload.get("to"), wamid);
+            return new SendResult(true, wamid, null);
         } catch (Exception ex) {
             log.error("Meta API error sending to {}: {}", payload.get("to"), ex.getMessage());
-            return false;
+            return new SendResult(false, null, ex.getMessage());
         }
     }
 
-    public boolean sendFollowupTemplate(String phone, String name, String product, String lang) {
-        boolean isTe = "TE".equalsIgnoreCase(lang);
-        String templateName = isTe ? properties.meta().templateTe() : properties.meta().templateEn();
-        String langCode = isTe ? "te" : "en";
+    private String extractWamid(String response) {
+        if (response == null || response.isBlank()) return null;
+        try {
+            JsonNode root = objectMapper.readTree(response);
+            String wamid = root.path("messages").path(0).path("id").asText("");
+            return wamid.isBlank() ? null : wamid;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
-        Map<String, Object> payload = Map.of(
+    public Map<String, Object> buildTemplatePayload(
+            String phone,
+            String templateName,
+            String langCode,
+            List<String> bodyParams
+    ) {
+        List<Map<String, Object>> params = bodyParams.stream()
+                .map(val -> Map.<String, Object>of("type", "text", "text", val == null ? "-" : val))
+                .toList();
+
+        return Map.of(
                 "messaging_product", "whatsapp",
                 "to", phone,
                 "type", "template",
@@ -70,13 +97,16 @@ public class MetaWhatsAppClient {
                         "language", Map.of("code", langCode),
                         "components", List.of(Map.of(
                                 "type", "body",
-                                "parameters", List.of(
-                                        Map.of("type", "text", "text", name),
-                                        Map.of("type", "text", "text", product)
-                                )
+                                "parameters", params
                         ))
                 )
         );
-        return sendPayload(payload);
+    }
+
+    public boolean sendFollowupTemplate(String phone, String name, String product, String lang) {
+        boolean isTe = "TE".equalsIgnoreCase(lang);
+        String templateName = isTe ? properties.meta().templateTe() : properties.meta().templateEn();
+        String langCode = isTe ? "te" : "en";
+        return sendPayload(buildTemplatePayload(phone, templateName, langCode, List.of(name, product)));
     }
 }

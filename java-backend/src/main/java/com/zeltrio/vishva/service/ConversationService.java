@@ -2,13 +2,9 @@ package com.zeltrio.vishva.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.zeltrio.vishva.config.VishvaProperties;
-import com.zeltrio.vishva.model.ChatSession;
-import com.zeltrio.vishva.model.Lead;
-import com.zeltrio.vishva.model.LeadStatus;
-import com.zeltrio.vishva.model.ProcessedMessage;
-import com.zeltrio.vishva.repository.ChatSessionRepository;
-import com.zeltrio.vishva.repository.LeadRepository;
-import com.zeltrio.vishva.repository.ProcessedMessageRepository;
+import com.zeltrio.vishva.crm.CrmConnector;
+import com.zeltrio.vishva.model.*;
+import com.zeltrio.vishva.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -18,11 +14,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Handles incoming WhatsApp webhook events with idempotency, bilingual EN/TE routing,
- * lead persistence in PostgreSQL, and clean handoff state.
+ * live order tracking, 2-way employee status updates, and outbox-backed notifications.
  */
 @Service
 public class ConversationService {
@@ -30,6 +27,7 @@ public class ConversationService {
     private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
     private static final Set<String> RESET_WORDS = Set.of("hi", "hello", "hey", "menu", "start", "namaste", "నమస్కారం");
+    private static final Set<String> TRACK_WORDS = Set.of("track", "track_order", "order", "status", "ట్రాక్");
 
     private record ProductOption(String enLabel, String teLabel, String customerType) {}
 
@@ -44,23 +42,38 @@ public class ConversationService {
     private final LeadRepository leadRepository;
     private final ChatSessionRepository sessionRepository;
     private final ProcessedMessageRepository processedMessageRepository;
+    private final EmployeeRepository employeeRepository;
+    private final CustomerOrderRepository orderRepository;
+    private final WhatsappDeliveryLogRepository deliveryLogRepository;
     private final RegionalDeskRouter deskRouter;
     private final MetaWhatsAppClient whatsAppClient;
+    private final NotificationOutboxService outboxService;
+    private final CrmConnector crmConnector;
     private final VishvaProperties properties;
 
     public ConversationService(
             LeadRepository leadRepository,
             ChatSessionRepository sessionRepository,
             ProcessedMessageRepository processedMessageRepository,
+            EmployeeRepository employeeRepository,
+            CustomerOrderRepository orderRepository,
+            WhatsappDeliveryLogRepository deliveryLogRepository,
             RegionalDeskRouter deskRouter,
             MetaWhatsAppClient whatsAppClient,
+            NotificationOutboxService outboxService,
+            CrmConnector crmConnector,
             VishvaProperties properties
     ) {
         this.leadRepository = leadRepository;
         this.sessionRepository = sessionRepository;
         this.processedMessageRepository = processedMessageRepository;
+        this.employeeRepository = employeeRepository;
+        this.orderRepository = orderRepository;
+        this.deliveryLogRepository = deliveryLogRepository;
         this.deskRouter = deskRouter;
         this.whatsAppClient = whatsAppClient;
+        this.outboxService = outboxService;
+        this.crmConnector = crmConnector;
         this.properties = properties;
     }
 
@@ -69,20 +82,7 @@ public class ConversationService {
         JsonNode value = root.path("entry").path(0).path("changes").path(0).path("value");
         if (value.isMissingNode()) return;
 
-        JsonNode statuses = value.path("statuses");
-        if (statuses.isArray()) {
-            for (JsonNode st : statuses) {
-                String status = st.path("status").asText();
-                String recipient = st.path("recipient_id").asText();
-                if ("failed".equals(status)) {
-                    JsonNode err = st.path("errors").path(0);
-                    log.error("Meta delivery failed to {} -> code {} ({})",
-                            recipient, err.path("code").asText(), err.path("title").asText());
-                } else {
-                    log.debug("Meta status {} for {}", status, recipient);
-                }
-            }
-        }
+        recordDeliveryStatuses(value.path("statuses"));
 
         JsonNode messages = value.path("messages");
         if (!messages.isArray() || messages.isEmpty()) return;
@@ -105,7 +105,35 @@ public class ConversationService {
         String userInput = extracted[0];
         String rawText = extracted[1];
 
-        handleTurn(phone, profileName, userInput, rawText);
+        handleTurn(phone, profileName, userInput, rawText, msgId);
+    }
+
+    private void recordDeliveryStatuses(JsonNode statuses) {
+        if (!statuses.isArray()) return;
+        for (JsonNode st : statuses) {
+            String wamid = st.path("id").asText("");
+            String status = st.path("status").asText("");
+            String recipient = st.path("recipient_id").asText("");
+            String errCode = null;
+            String errMsg = null;
+
+            if ("failed".equals(status)) {
+                JsonNode err = st.path("errors").path(0);
+                errCode = err.path("code").asText("");
+                errMsg = err.path("title").asText(err.path("message").asText("Delivery failed"));
+                log.error("Meta delivery failed to {} -> code {} ({})", recipient, errCode, errMsg);
+            }
+            if (!wamid.isBlank()) {
+                WhatsappDeliveryLog logRow = deliveryLogRepository.findByWamid(wamid)
+                        .orElseGet(WhatsappDeliveryLog::new);
+                logRow.setWamid(wamid);
+                logRow.setRecipientPhone(recipient);
+                logRow.setStatus(status);
+                logRow.setErrorCode(errCode);
+                logRow.setErrorMessage(errMsg);
+                deliveryLogRepository.save(logRow);
+            }
+        }
     }
 
     private String[] extractInput(JsonNode msg) {
@@ -132,9 +160,34 @@ public class ConversationService {
         return new String[]{"", ""};
     }
 
-    private void handleTurn(String phone, String profileName, String userInput, String rawText) {
+    private void handleTurn(String phone, String profileName, String userInput, String rawText, String msgId) {
+        if (tryHandleEmployeeCommand(phone, userInput, rawText)) {
+            return;
+        }
+
         String normalized = userInput == null ? "" : userInput.toLowerCase().trim();
         ChatSession session = sessionRepository.findById(phone).orElse(null);
+
+        if (TRACK_WORDS.contains(normalized)) {
+            String lang = session != null ? session.getLang() : "en";
+            if (session == null) {
+                session = new ChatSession();
+                session.setPhone(phone);
+                session.setLang("en");
+                session.setProfileName(profileName);
+            }
+            session.setStep("WAIT_ORDER_NO");
+            sessionRepository.save(session);
+            handleOrderTrackingQuery(phone, lang, null);
+            return;
+        }
+
+        if (session != null && "WAIT_ORDER_NO".equals(session.getStep()) && !RESET_WORDS.contains(normalized)) {
+            handleOrderTrackingQuery(phone, session.getLang(), rawText);
+            session.setStep("COMPLETED");
+            sessionRepository.save(session);
+            return;
+        }
 
         if (session == null || RESET_WORDS.contains(normalized)) {
             session = new ChatSession();
@@ -145,7 +198,7 @@ public class ConversationService {
         }
 
         if (Set.of("fu_quote", "fu_call", "fu_bought", "fu_optout").contains(normalized)) {
-            handleFollowupAction(phone, session, normalized);
+            handleFollowupAction(phone, session, normalized, msgId);
             sessionRepository.save(session);
             return;
         }
@@ -226,6 +279,7 @@ public class ConversationService {
             lead.setFollowupSent(false);
             lead.setFollowupSentAt(null);
             leadRepository.save(lead);
+            crmConnector.pushNewLead(lead);
 
             boolean isTe = "te".equals(session.getLang());
             String confirm = isTe
@@ -234,14 +288,16 @@ public class ConversationService {
 
             whatsAppClient.sendPayload(textPayload(phone, confirm));
 
-            String repPhone = properties.salesRepPhone();
-            if (repPhone != null && !repPhone.isBlank()) {
-                String alert = "New Vishva Agrovet Lead (" + assignedDesk + ")\n"
-                        + "Name: " + lead.getName() + "\nPhone: " + phone
-                        + "\nType: " + lead.getCustomerType() + "\nProduct: " + lead.getProduct()
-                        + "\nDistrict: " + lead.getDistrict() + "\nScale: " + scale;
-                whatsAppClient.sendPayload(textPayload(repPhone.trim(), alert));
-            }
+            String eventKey = "lead-new:" + phone + ":" + (msgId == null || msgId.isBlank() ? System.currentTimeMillis() : msgId);
+            outboxService.enqueueEmployeeCustomerUpdate(
+                    eventKey,
+                    assignedDesk,
+                    null,
+                    lead.getName(),
+                    phone,
+                    lead.getProduct() + " | " + lead.getDistrict() + " | " + scale,
+                    "Call customer & quote"
+            );
 
             session.setStep("COMPLETED");
             sessionRepository.save(session);
@@ -253,12 +309,127 @@ public class ConversationService {
         whatsAppClient.sendPayload(buildProductMenu(phone, session.getLang()));
     }
 
-    private void handleFollowupAction(String phone, ChatSession session, String action) {
-        leadRepository.findByPhone(phone).ifPresent(lead -> {
+    private boolean tryHandleEmployeeCommand(String senderPhone, String userInput, String rawText) {
+        Optional<Employee> empOpt = employeeRepository.findByPhoneAndActiveTrue(senderPhone);
+        if (empOpt.isEmpty()) return false;
+
+        String cmd = userInput != null && userInput.startsWith("emp_status:")
+                ? userInput.trim()
+                : (rawText == null ? "" : rawText.trim());
+
+        String targetPhone = null;
+        LeadStatus newStatus = null;
+
+        if (cmd.startsWith("emp_status:")) {
+            String[] parts = cmd.split(":");
+            if (parts.length == 3) {
+                newStatus = parseStatus(parts[1]);
+                targetPhone = parts[2].trim();
+            }
+        } else if (cmd.toUpperCase().startsWith("STATUS ")) {
+            String[] parts = cmd.split("\\s+");
+            if (parts.length >= 3) {
+                targetPhone = parts[1].trim();
+                newStatus = parseStatus(parts[2]);
+            }
+        }
+
+        if (targetPhone == null || newStatus == null) {
+            return false;
+        }
+
+        final LeadStatus statusToApply = newStatus;
+        final Employee emp = empOpt.get();
+        Optional<Lead> leadOpt = leadRepository.findByPhone(targetPhone);
+        if (leadOpt.isPresent()) {
+            Lead lead = leadOpt.get();
+            lead.setStatus(statusToApply);
+            leadRepository.save(lead);
+            crmConnector.pushLeadStatusChange(targetPhone, statusToApply, emp.getName());
+            whatsAppClient.sendPayload(textPayload(
+                    senderPhone,
+                    "Updated *" + lead.getName() + "* (" + targetPhone + ") to *" + statusToApply.name() + "*."
+            ));
+        } else {
+            whatsAppClient.sendPayload(textPayload(
+                    senderPhone,
+                    "No lead found for phone *" + targetPhone + "*."
+            ));
+        }
+        return true;
+    }
+
+    private LeadStatus parseStatus(String raw) {
+        try {
+            return LeadStatus.valueOf(raw.trim().toUpperCase().replace('-', '_'));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private void handleOrderTrackingQuery(String phone, String lang, String explicitOrderNo) {
+        boolean isTe = "te".equalsIgnoreCase(lang);
+        Optional<CustomerOrder> orderOpt;
+
+        if (explicitOrderNo != null && !explicitOrderNo.isBlank()) {
+            orderOpt = crmConnector.lookupLiveOrder(explicitOrderNo.trim());
+        } else {
+            List<CustomerOrder> recent = orderRepository.findTop5ByCustomerPhoneOrderByUpdatedAtDesc(phone);
+            orderOpt = recent.isEmpty() ? crmConnector.lookupLiveOrder(phone) : Optional.of(recent.get(0));
+        }
+
+        if (orderOpt.isEmpty()) {
+            String reply = isTe
+                    ? "ప్రస్తుతం ఈ నంబర్‌పై యాక్టివ్ ఆర్డర్లు కనిపించలేదు. మీ *Order Number* పంపండి లేదా *Menu* అని టైప్ చేయండి."
+                    : "No active orders found for this number yet. Please reply with your *Order Number* (e.g. ORD-1001), or type *Menu*.";
+            whatsAppClient.sendPayload(textPayload(phone, reply));
+            return;
+        }
+
+        CustomerOrder o = orderOpt.get();
+        StringBuilder sb = new StringBuilder();
+        if (isTe) {
+            sb.append("*ఆర్డర్ ట్రాకింగ్ వివరాలు*\n");
+            sb.append("• ఆర్డర్ నం: *").append(o.getOrderNo()).append("*\n");
+            sb.append("• ఉత్పత్తి: ").append(o.getProductSummary()).append("\n");
+            sb.append("• స్థితి: *").append(o.getStatus().name()).append("*\n");
+            if (o.getVehicleNo() != null && !o.getVehicleNo().isBlank()) sb.append("• వాహనం: ").append(o.getVehicleNo()).append("\n");
+            if (o.getLrNumber() != null && !o.getLrNumber().isBlank()) sb.append("• LR నం: ").append(o.getLrNumber()).append("\n");
+            if (o.getEtaText() != null && !o.getEtaText().isBlank()) sb.append("• అంచనా సమయం: ").append(o.getEtaText()).append("\n");
+            if (o.getTrackingUrl() != null && !o.getTrackingUrl().isBlank()) sb.append("• లింక్: ").append(o.getTrackingUrl()).append("\n");
+        } else {
+            sb.append("*Live Order Tracking*\n");
+            sb.append("• Order No: *").append(o.getOrderNo()).append("*\n");
+            sb.append("• Product: ").append(o.getProductSummary()).append("\n");
+            sb.append("• Status: *").append(o.getStatus().name()).append("*\n");
+            if (o.getVehicleNo() != null && !o.getVehicleNo().isBlank()) sb.append("• Vehicle: ").append(o.getVehicleNo()).append("\n");
+            if (o.getLrNumber() != null && !o.getLrNumber().isBlank()) sb.append("• LR No: ").append(o.getLrNumber()).append("\n");
+            if (o.getEtaText() != null && !o.getEtaText().isBlank()) sb.append("• ETA: ").append(o.getEtaText()).append("\n");
+            if (o.getTrackingUrl() != null && !o.getTrackingUrl().isBlank()) sb.append("• Link: ").append(o.getTrackingUrl()).append("\n");
+        }
+        whatsAppClient.sendPayload(textPayload(phone, sb.toString().trim()));
+    }
+
+    private void handleFollowupAction(String phone, ChatSession session, String action, String msgId) {
+        Optional<Lead> leadOpt = leadRepository.findByPhone(phone);
+        leadOpt.ifPresent(lead -> {
             if ("fu_bought".equals(action)) lead.setStatus(LeadStatus.CONVERTED);
             else if ("fu_optout".equals(action)) lead.setStatus(LeadStatus.OPT_OUT);
             else lead.setStatus(LeadStatus.CONTACTED);
             leadRepository.save(lead);
+            crmConnector.pushLeadStatusChange(phone, lead.getStatus(), "WhatsApp Customer Reply");
+
+            if ("fu_quote".equals(action) || "fu_call".equals(action)) {
+                outboxService.enqueueEmployeeCustomerUpdate(
+                        "fu-reply:" + phone + ":" + action + ":" + (msgId == null || msgId.isBlank() ? System.currentTimeMillis() : msgId),
+                        lead.getAssignedDesk(),
+                        null,
+                        lead.getName(),
+                        phone,
+                        "Customer replied to Day-7 follow-up (" + action + ") for " + lead.getProduct(),
+                        "Call with updated pricing"
+                );
+            }
         });
 
         boolean isTe = "te".equals(session.getLang());
@@ -324,6 +495,7 @@ public class ConversationService {
                                                     Map.of("id", "prod_tmr", "title", "NutriRich TMR దాణా", "description", "ప్రీమియం 19% & గోల్డ్ 14% ప్రోటీన్ (50 kg)"),
                                                     Map.of("id", "prod_organics", "title", "NutriRich ఆర్గానిక్స్", "description", "వరి, పసుపు పంటల కోసం సేంద్రీయ ఎరువు"),
                                                     Map.of("id", "type_dealer", "title", "డీలర్‌గా చేరండి", "description", "200+ డీలర్ల నెట్‌వర్క్‌లో భాగస్వామి అవ్వండి"),
+                                                    Map.of("id", "track_order", "title", "ఆర్డర్ ట్రాకింగ్", "description", "మీ ఆర్డర్ & వాహన వివరాలు తెలుసుకోండి"),
                                                     Map.of("id", "talk_sales", "title", "సేల్స్ కాల్ బ్యాక్", "description", "నేరుగా సేల్స్ ప్రతినిధితో మాట్లాడండి")
                                             )
                                     ))
@@ -338,17 +510,18 @@ public class ConversationService {
                 "interactive", Map.of(
                         "type", "list",
                         "header", Map.of("type", "text", "text", "Vishva Agrovet (NutriRich)"),
-                        "body", Map.of("text", "Welcome! Please select a product or dealership option below:"),
+                        "body", Map.of("text", "Welcome! Please select a product, dealership, or order tracking option:"),
                         "footer", Map.of("text", "Nizamabad Plant & Hyderabad Office"),
                         "action", Map.of(
                                 "button", "View Options",
                                 "sections", List.of(Map.of(
-                                        "title", "NutriRich Products & Dealership",
+                                        "title", "NutriRich Products & Services",
                                         "rows", List.of(
                                                 Map.of("id", "prod_silage", "title", "NutriRich Silage", "description", "100 kg & 400 kg round bales (18-mo shelf life)"),
                                                 Map.of("id", "prod_tmr", "title", "NutriRich TMR Feed", "description", "TMR Premium (19% protein) & Gold (14%)"),
                                                 Map.of("id", "prod_organics", "title", "NutriRich Organics", "description", "Enriched organic manure for paddy & turmeric"),
                                                 Map.of("id", "type_dealer", "title", "Become a Dealer", "description", "Join our 200+ Telangana & AP dealer network"),
+                                                Map.of("id", "track_order", "title", "Track My Order", "description", "Check live dispatch, vehicle & LR details"),
                                                 Map.of("id", "talk_sales", "title", "Talk to Sales Team", "description", "Request an instant callback")
                                         )
                                 ))

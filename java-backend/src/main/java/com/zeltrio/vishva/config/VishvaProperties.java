@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "vishva")
 public record VishvaProperties(
         MetaProperties meta,
+        CrmProperties crm,
         String salesRepPhone,
         int followupDays
 ) {
@@ -18,11 +19,23 @@ public record VishvaProperties(
             String appSecret,
             String apiVersion,
             String templateEn,
-            String templateTe
+            String templateTe,
+            String templateOrderEn,
+            String templateOrderTe,
+            String templateEmployeeUpdate,
+            boolean useTemplatesForAlerts
     ) {
         public boolean isConfigured() {
             return phoneNumberId != null && !phoneNumberId.isBlank() && !phoneNumberId.startsWith("PASTE_")
                     && accessToken != null && !accessToken.isBlank() && !accessToken.startsWith("PASTE_");
         }
+    }
+
+    public record CrmProperties(
+            String provider,
+            String baseUrl,
+            String apiKey,
+            String webhookSecret
+    ) {
     }
 }
