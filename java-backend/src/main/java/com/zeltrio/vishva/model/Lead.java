@@ -49,6 +49,9 @@ public class Lead {
     @Column(name = "followup_sent_at")
     private LocalDateTime followupSentAt;
 
+    @Column(name = "sla_escalated_at")
+    private LocalDateTime slaEscalatedAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -85,6 +88,8 @@ public class Lead {
     public void setFollowupSent(boolean followupSent) { this.followupSent = followupSent; }
     public LocalDateTime getFollowupSentAt() { return followupSentAt; }
     public void setFollowupSentAt(LocalDateTime followupSentAt) { this.followupSentAt = followupSentAt; }
+    public LocalDateTime getSlaEscalatedAt() { return slaEscalatedAt; }
+    public void setSlaEscalatedAt(LocalDateTime slaEscalatedAt) { this.slaEscalatedAt = slaEscalatedAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

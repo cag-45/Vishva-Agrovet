@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Long> {
     Optional<CustomerOrder> findByOrderNoIgnoreCase(String orderNo);
     List<CustomerOrder> findTop5ByCustomerPhoneOrderByUpdatedAtDesc(String customerPhone);
+    List<CustomerOrder> findAllByOrderByUpdatedAtDesc();
 }

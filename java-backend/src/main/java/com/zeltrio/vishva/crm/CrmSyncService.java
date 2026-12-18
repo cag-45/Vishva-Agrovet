@@ -5,6 +5,9 @@ import com.zeltrio.vishva.repository.CustomerOrderRepository;
 import com.zeltrio.vishva.repository.EmployeeRepository;
 import com.zeltrio.vishva.repository.LeadRepository;
 import com.zeltrio.vishva.repository.OrderTrackingEventRepository;
+import com.zeltrio.vishva.security.PhoneNormalizer;
+import com.zeltrio.vishva.security.PiiMasker;
+import com.zeltrio.vishva.service.AuditService;
 import com.zeltrio.vishva.service.NotificationOutboxService;
 import com.zeltrio.vishva.service.RegionalDeskRouter;
 import jakarta.validation.Valid;
@@ -76,6 +79,7 @@ public class CrmSyncService {
     private final LeadRepository leadRepository;
     private final NotificationOutboxService outboxService;
     private final RegionalDeskRouter deskRouter;
+    private final AuditService auditService;
 
     public CrmSyncService(
             CustomerOrderRepository orderRepository,
@@ -83,7 +87,8 @@ public class CrmSyncService {
             EmployeeRepository employeeRepository,
             LeadRepository leadRepository,
             NotificationOutboxService outboxService,
-            RegionalDeskRouter deskRouter
+            RegionalDeskRouter deskRouter,
+            AuditService auditService
     ) {
         this.orderRepository = orderRepository;
         this.trackingEventRepository = trackingEventRepository;
@@ -91,6 +96,7 @@ public class CrmSyncService {
         this.leadRepository = leadRepository;
         this.outboxService = outboxService;
         this.deskRouter = deskRouter;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -99,11 +105,12 @@ public class CrmSyncService {
                 ? req.assignedDesk().trim()
                 : deskRouter.route(req.district());
 
+        String normalizedPhone = PhoneNormalizer.normalize(req.customerPhone());
         CustomerOrder order = orderRepository.findByOrderNoIgnoreCase(req.orderNo().trim())
                 .orElseGet(CustomerOrder::new);
         order.setOrderNo(req.orderNo().trim());
         order.setCrmOrderId(req.crmOrderId());
-        order.setCustomerPhone(req.customerPhone().trim());
+        order.setCustomerPhone(normalizedPhone);
         order.setCustomerName(req.customerName().trim());
         order.setLanguage(req.language() != null && !req.language().isBlank() ? req.language().trim().toUpperCase() : "EN");
         order.setProductSummary(req.productSummary().trim());
@@ -136,6 +143,13 @@ public class CrmSyncService {
 
             String outboxKey = "order:" + saved.getOrderNo() + ":" + eventHash;
             outboxService.enqueueCustomerOrderUpdate(saved, req.detailsNote(), outboxKey);
+            auditService.record(
+                    "CRM_API",
+                    "ORDER_SYNCED",
+                    "ORDER",
+                    saved.getOrderNo(),
+                    "Status=" + saved.getStatus().name() + " customer=" + PiiMasker.maskPhone(saved.getCustomerPhone())
+            );
 
             if (saved.getStatus() == OrderStatus.DELAYED || saved.getStatus() == OrderStatus.CANCELLED) {
                 outboxService.enqueueEmployeeCustomerUpdate(
@@ -155,6 +169,7 @@ public class CrmSyncService {
 
     @Transactional
     public void handleCustomerUpdateEvent(@Valid CustomerEventRequest req) {
+        String normalizedPhone = PhoneNormalizer.normalize(req.customerPhone());
         String desk = (req.assignedDesk() != null && !req.assignedDesk().isBlank())
                 ? req.assignedDesk().trim()
                 : deskRouter.route(req.district());
@@ -162,7 +177,7 @@ public class CrmSyncService {
         if (req.newLeadStatus() != null && !req.newLeadStatus().isBlank()) {
             LeadStatus parsed = parseLeadStatus(req.newLeadStatus());
             if (parsed != null) {
-                leadRepository.findByPhone(req.customerPhone().trim()).ifPresent(lead -> {
+                leadRepository.findByPhone(normalizedPhone).ifPresent(lead -> {
                     lead.setStatus(parsed);
                     leadRepository.save(lead);
                 });
@@ -178,23 +193,39 @@ public class CrmSyncService {
                 desk,
                 req.crmUserId(),
                 req.customerName().trim(),
-                req.customerPhone().trim(),
+                normalizedPhone,
                 req.updateSummary().trim(),
                 action
+        );
+        auditService.record(
+                "CRM_API",
+                "CUSTOMER_EVENT_INGESTED",
+                "LEAD",
+                PiiMasker.maskPhone(normalizedPhone),
+                "Event=" + req.eventId() + " desk=" + desk
         );
     }
 
     @Transactional
     public Employee upsertEmployee(@Valid EmployeeUpsertRequest req) {
-        Employee emp = employeeRepository.findByPhoneAndActiveTrue(req.phone().trim())
+        String normalizedPhone = PhoneNormalizer.normalize(req.phone());
+        Employee emp = employeeRepository.findByPhoneAndActiveTrue(normalizedPhone)
                 .orElseGet(Employee::new);
         emp.setName(req.name().trim());
-        emp.setPhone(req.phone().trim());
+        emp.setPhone(normalizedPhone);
         emp.setRole(req.role() != null && !req.role().isBlank() ? req.role().trim().toUpperCase() : "REP");
         emp.setAssignedDesk(req.assignedDesk().trim());
         emp.setCrmUserId(req.crmUserId());
         emp.setActive(req.active() == null || req.active());
-        return employeeRepository.save(emp);
+        Employee saved = employeeRepository.save(emp);
+        auditService.record(
+                "CRM_API",
+                "EMPLOYEE_UPSERTED",
+                "EMPLOYEE",
+                PiiMasker.maskPhone(saved.getPhone()),
+                "Role=" + saved.getRole() + " desk=" + saved.getAssignedDesk()
+        );
+        return saved;
     }
 
     private LeadStatus parseLeadStatus(String raw) {

@@ -5,6 +5,8 @@ import com.zeltrio.vishva.config.VishvaProperties;
 import com.zeltrio.vishva.crm.CrmConnector;
 import com.zeltrio.vishva.model.*;
 import com.zeltrio.vishva.repository.*;
+import com.zeltrio.vishva.security.PhoneNormalizer;
+import com.zeltrio.vishva.security.PiiMasker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class ConversationService {
     private final MetaWhatsAppClient whatsAppClient;
     private final NotificationOutboxService outboxService;
     private final CrmConnector crmConnector;
+    private final AuditService auditService;
     private final VishvaProperties properties;
 
     public ConversationService(
@@ -62,6 +65,7 @@ public class ConversationService {
             MetaWhatsAppClient whatsAppClient,
             NotificationOutboxService outboxService,
             CrmConnector crmConnector,
+            AuditService auditService,
             VishvaProperties properties
     ) {
         this.leadRepository = leadRepository;
@@ -74,6 +78,7 @@ public class ConversationService {
         this.whatsAppClient = whatsAppClient;
         this.outboxService = outboxService;
         this.crmConnector = crmConnector;
+        this.auditService = auditService;
         this.properties = properties;
     }
 
@@ -97,7 +102,7 @@ public class ConversationService {
             processedMessageRepository.save(new ProcessedMessage(msgId));
         }
 
-        String phone = msg.path("from").asText("").trim();
+        String phone = PhoneNormalizer.normalize(msg.path("from").asText(""));
         if (phone.isBlank()) return;
 
         String profileName = value.path("contacts").path(0).path("profile").path("name").asText("Farmer/Dealer");
@@ -121,7 +126,7 @@ public class ConversationService {
                 JsonNode err = st.path("errors").path(0);
                 errCode = err.path("code").asText("");
                 errMsg = err.path("title").asText(err.path("message").asText("Delivery failed"));
-                log.error("Meta delivery failed to {} -> code {} ({})", recipient, errCode, errMsg);
+                log.error("Meta delivery failed to {} -> code {} ({})", PiiMasker.maskPhone(recipient), errCode, errMsg);
             }
             if (!wamid.isBlank()) {
                 WhatsappDeliveryLog logRow = deliveryLogRepository.findByWamid(wamid)
@@ -280,6 +285,13 @@ public class ConversationService {
             lead.setFollowupSentAt(null);
             leadRepository.save(lead);
             crmConnector.pushNewLead(lead);
+            auditService.record(
+                    "WHATSAPP_BOT",
+                    "LEAD_CAPTURED",
+                    "LEAD",
+                    PiiMasker.maskPhone(phone),
+                    "Desk=" + assignedDesk + " product=" + lead.getProduct()
+            );
 
             boolean isTe = "te".equals(session.getLang());
             String confirm = isTe
@@ -337,6 +349,7 @@ public class ConversationService {
         if (targetPhone == null || newStatus == null) {
             return false;
         }
+        targetPhone = PhoneNormalizer.normalize(targetPhone);
 
         final LeadStatus statusToApply = newStatus;
         final Employee emp = empOpt.get();
@@ -346,6 +359,13 @@ public class ConversationService {
             lead.setStatus(statusToApply);
             leadRepository.save(lead);
             crmConnector.pushLeadStatusChange(targetPhone, statusToApply, emp.getName());
+            auditService.record(
+                    "EMP:" + PiiMasker.maskPhone(senderPhone),
+                    "EMP_WHATSAPP_STATUS_UPDATE",
+                    "LEAD",
+                    PiiMasker.maskPhone(targetPhone),
+                    "Updated status to " + statusToApply.name()
+            );
             whatsAppClient.sendPayload(textPayload(
                     senderPhone,
                     "Updated *" + lead.getName() + "* (" + targetPhone + ") to *" + statusToApply.name() + "*."

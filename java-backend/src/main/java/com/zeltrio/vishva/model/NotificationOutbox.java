@@ -39,6 +39,9 @@ public class NotificationOutbox {
     @Column(name = "next_retry_at", nullable = false)
     private LocalDateTime nextRetryAt = LocalDateTime.now();
 
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
     @Column(name = "last_error", length = 500)
     private String lastError;
 
@@ -72,6 +75,8 @@ public class NotificationOutbox {
     public void setAttempts(int attempts) { this.attempts = attempts; }
     public LocalDateTime getNextRetryAt() { return nextRetryAt; }
     public void setNextRetryAt(LocalDateTime nextRetryAt) { this.nextRetryAt = nextRetryAt; }
+    public LocalDateTime getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(LocalDateTime lockedUntil) { this.lockedUntil = lockedUntil; }
     public String getLastError() { return lastError; }
     public void setLastError(String lastError) { this.lastError = lastError; }
     public LocalDateTime getCreatedAt() { return createdAt; }

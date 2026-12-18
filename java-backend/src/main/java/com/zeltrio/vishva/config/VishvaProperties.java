@@ -9,8 +9,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record VishvaProperties(
         MetaProperties meta,
         CrmProperties crm,
+        SecurityProperties security,
         String salesRepPhone,
-        int followupDays
+        int followupDays,
+        int slaHours
 ) {
     public record MetaProperties(
             String phoneNumberId,
@@ -35,7 +37,14 @@ public record VishvaProperties(
             String provider,
             String baseUrl,
             String apiKey,
-            String webhookSecret
+            String webhookSecret,
+            boolean pollEnabled
+    ) {
+    }
+
+    public record SecurityProperties(
+            boolean strictMode,
+            int rateLimitPerMinute
     ) {
     }
 }

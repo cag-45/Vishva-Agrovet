@@ -11,4 +11,5 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     Optional<Employee> findByCrmUserIdAndActiveTrue(String crmUserId);
     List<Employee> findByAssignedDeskIgnoreCaseAndActiveTrue(String assignedDesk);
     List<Employee> findByRoleAndActiveTrue(String role);
+    List<Employee> findAllByOrderByAssignedDeskAscNameAsc();
 }

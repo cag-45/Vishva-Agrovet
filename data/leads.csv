@@ -1,5 +1,0 @@
-phone,name,language,customer_type,product,district,assigned_desk,herd_or_acres,status,created_at,followup_due,followup_sent,followup_sent_at
-"1234567890","Rishi","EN","General Inquiry","Direct Sales Callback","Karimnagar","Nizamabad Plant Desk","10 cows on 2 acres","Closed","2026-12-12 15:13:15 IST","2026-12-19","No",""
-"919440128731","Srinivas Reddy (Sri Sai Dairy)","TE","Dairy Farmer","న్యూట్రిరిచ్ సైలేజ్ (100kg/400kg)","Karimnagar / Choppadandi","Nizamabad Plant Desk","28 Buffaloes (400 kg bales)","Quoted","2026-12-05 10:53:31 IST","2026-12-12","No",""
-"919848219044","Venkateswara Agro Agencies","EN","Prospective Dealer","Dealership Inquiry (200+ Network)","Guntur / Tenali","Andhra Pradesh Desk","15 MT / month initial requirement","New","2026-12-10 10:53:31 IST","2026-12-17","No",""
-"919949305512","Maheshwar Rao","EN","Dairy Farmer","NutriRich TMR Dairy Feed (Premium/Gold)","Nizamabad / Dichpally","Nizamabad Plant Desk","14 HF Cows (TMR Premium 19%)","Converted","2026-12-03 10:53:31 IST","2026-12-10","No",""

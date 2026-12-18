@@ -3,6 +3,7 @@ java-backend/target/
 
 # Local runtime data & databases
 java-backend/local-data/
+java-backend/backups/
 .n8n-data/
 
 # Binaries & logs

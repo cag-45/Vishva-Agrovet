@@ -11,6 +11,7 @@ import java.util.HexFormat;
 
 /**
  * Verifies Meta X-Hub-Signature-256 HMAC signatures against raw webhook payloads.
+ * Fails closed when strict security mode is enabled.
  */
 @Component
 public class MetaSignatureVerifier {
@@ -23,9 +24,9 @@ public class MetaSignatureVerifier {
 
     public boolean isValid(byte[] rawBody, String signatureHeader) {
         String secret = properties.meta().appSecret();
-        if (secret == null || secret.isBlank()) {
-            // Allow local sandbox testing when app secret is omitted
-            return true;
+        boolean strict = properties.security() == null || properties.security().strictMode();
+        if (secret == null || secret.isBlank() || secret.startsWith("PASTE_")) {
+            return !strict;
         }
         if (signatureHeader == null || !signatureHeader.startsWith("sha256=")) {
             return false;

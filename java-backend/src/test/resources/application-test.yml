@@ -8,3 +8,6 @@ spring:
 vishva:
   crm:
     webhook-secret: test-crm-secret
+  security:
+    strict-mode: false
+    rate-limit-per-minute: 600

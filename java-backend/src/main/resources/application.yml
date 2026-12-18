@@ -1,9 +1,12 @@
 server:
   port: 8080
+  shutdown: graceful
 
 spring:
   application:
     name: vishva-wa-automation
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
   threads:
     virtual:
       enabled: true
@@ -39,5 +42,10 @@ vishva:
     base-url: ${CRM_BASE_URL:}
     api-key: ${CRM_API_KEY:}
     webhook-secret: ${CRM_WEBHOOK_SECRET:}
+    poll-enabled: ${CRM_POLL_ENABLED:false}
+  security:
+    strict-mode: ${STRICT_SECURITY:true}
+    rate-limit-per-minute: ${RATE_LIMIT_PER_MIN:180}
   sales-rep-phone: ${SALES_REP_PHONE:}
   followup-days: ${FOLLOWUP_DAYS:7}
+  sla-hours: ${SLA_HOURS:2}

@@ -73,6 +73,18 @@ public class NotificationOutboxService {
     }
 
     @Transactional
+    public void enqueueFollowupTemplate(Lead lead) {
+        boolean isTe = "TE".equalsIgnoreCase(lead.getLanguage());
+        String templateName = isTe ? properties.meta().templateTe() : properties.meta().templateEn();
+        String langCode = isTe ? "te" : "en";
+        Map<String, Object> payload = whatsAppClient.buildTemplatePayload(
+                lead.getPhone(), templateName, langCode, List.of(lead.getName(), lead.getProduct())
+        );
+        String key = "followup:" + lead.getPhone() + ":" + lead.getFollowupDue();
+        enqueue(key, "CUSTOMER", lead.getPhone(), templateName, langCode, payload);
+    }
+
+    @Transactional
     public void enqueueCustomerOrderUpdate(CustomerOrder order, String detailsNote, String eventKey) {
         boolean isTe = "TE".equalsIgnoreCase(order.getLanguage());
         String langCode = isTe ? "te" : "en";
@@ -111,7 +123,32 @@ public class NotificationOutboxService {
             String updateSummary,
             String actionNeeded
     ) {
-        Set<String> targetPhones = resolveEmployeePhones(deskName, crmUserId);
+        Set<String> targetPhones = resolveEmployeePhones(deskName, crmUserId, false);
+        sendEmployeeAlertToPhones(eventKey, deskName, targetPhones, customerName, customerPhone, updateSummary, actionNeeded);
+    }
+
+    @Transactional
+    public void enqueueManagerEscalation(
+            String eventKey,
+            String deskName,
+            String customerName,
+            String customerPhone,
+            String updateSummary,
+            String actionNeeded
+    ) {
+        Set<String> targetPhones = resolveEmployeePhones(deskName, null, true);
+        sendEmployeeAlertToPhones(eventKey, deskName, targetPhones, customerName, customerPhone, updateSummary, actionNeeded);
+    }
+
+    private void sendEmployeeAlertToPhones(
+            String eventKey,
+            String deskName,
+            Set<String> targetPhones,
+            String customerName,
+            String customerPhone,
+            String updateSummary,
+            String actionNeeded
+    ) {
         if (targetPhones.isEmpty()) {
             log.warn("No active employee or fallback SALES_REP_PHONE configured for desk {}", deskName);
             return;
@@ -137,17 +174,37 @@ public class NotificationOutboxService {
                 payload = Map.of(
                         "messaging_product", "whatsapp",
                         "to", phone,
-                        "type", "text",
-                        "text", Map.of("body", body)
+                        "type", "interactive",
+                        "interactive", Map.of(
+                                "type", "button",
+                                "body", Map.of("text", body),
+                                "action", Map.of("buttons", List.of(
+                                        Map.of("type", "reply", "reply", Map.of("id", "emp_status:CONTACTED:" + customerPhone, "title", "Mark Contacted")),
+                                        Map.of("type", "reply", "reply", Map.of("id", "emp_status:QUOTED:" + customerPhone, "title", "Mark Quoted")),
+                                        Map.of("type", "reply", "reply", Map.of("id", "emp_status:CONVERTED:" + customerPhone, "title", "Mark Converted"))
+                                ))
+                        )
                 );
             }
             enqueue(eventKey + ":" + phone, "EMPLOYEE", phone, templateName, "en", payload);
         }
     }
 
-    private Set<String> resolveEmployeePhones(String deskName, String crmUserId) {
+    private Set<String> resolveEmployeePhones(String deskName, String crmUserId, boolean managersOnly) {
         Set<String> phones = new LinkedHashSet<>();
-        if (crmUserId != null && !crmUserId.isBlank()) {
+        if (managersOnly) {
+            for (Employee emp : employeeRepository.findByRoleAndActiveTrue("DESK_MANAGER")) {
+                if (deskName == null || deskName.equalsIgnoreCase(emp.getAssignedDesk())) {
+                    phones.add(emp.getPhone());
+                }
+            }
+            if (phones.isEmpty()) {
+                for (Employee emp : employeeRepository.findByRoleAndActiveTrue("ADMIN")) {
+                    phones.add(emp.getPhone());
+                }
+            }
+        }
+        if (phones.isEmpty() && crmUserId != null && !crmUserId.isBlank()) {
             employeeRepository.findByCrmUserIdAndActiveTrue(crmUserId.trim())
                     .ifPresent(emp -> phones.add(emp.getPhone()));
         }

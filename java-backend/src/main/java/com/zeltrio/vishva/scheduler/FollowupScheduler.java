@@ -3,11 +3,14 @@ package com.zeltrio.vishva.scheduler;
 import com.zeltrio.vishva.model.Lead;
 import com.zeltrio.vishva.model.LeadStatus;
 import com.zeltrio.vishva.repository.LeadRepository;
-import com.zeltrio.vishva.service.MetaWhatsAppClient;
+import com.zeltrio.vishva.security.PiiMasker;
+import com.zeltrio.vishva.service.AuditService;
+import com.zeltrio.vishva.service.NotificationOutboxService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,7 +18,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Daily 10:00 AM IST job dispatching 7-day follow-up Meta templates to unconverted leads.
+ * Daily 10:00 AM IST job enqueuing 7-day follow-up Meta templates into the durable outbox.
  */
 @Component
 public class FollowupScheduler {
@@ -27,14 +30,21 @@ public class FollowupScheduler {
     );
 
     private final LeadRepository leadRepository;
-    private final MetaWhatsAppClient whatsAppClient;
+    private final NotificationOutboxService outboxService;
+    private final AuditService auditService;
 
-    public FollowupScheduler(LeadRepository leadRepository, MetaWhatsAppClient whatsAppClient) {
+    public FollowupScheduler(
+            LeadRepository leadRepository,
+            NotificationOutboxService outboxService,
+            AuditService auditService
+    ) {
         this.leadRepository = leadRepository;
-        this.whatsAppClient = whatsAppClient;
+        this.outboxService = outboxService;
+        this.auditService = auditService;
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
+    @Transactional
     public void sendDueFollowups() {
         LocalDate todayIst = LocalDate.now(IST);
         List<Lead> dueLeads = leadRepository.findByFollowupSentFalseAndFollowupDueLessThanEqualAndStatusNotIn(
@@ -43,21 +53,17 @@ public class FollowupScheduler {
         log.info("Running 7-day follow-up job for {} — found {} due leads", todayIst, dueLeads.size());
 
         for (Lead lead : dueLeads) {
-            boolean sent = whatsAppClient.sendFollowupTemplate(
-                    lead.getPhone(), lead.getName(), lead.getProduct(), lead.getLanguage()
+            outboxService.enqueueFollowupTemplate(lead);
+            lead.setFollowupSent(true);
+            lead.setFollowupSentAt(LocalDateTime.now(IST));
+            leadRepository.save(lead);
+            auditService.record(
+                    "FOLLOWUP_SCHEDULER",
+                    "FOLLOWUP_ENQUEUED",
+                    "LEAD",
+                    PiiMasker.maskPhone(lead.getPhone()),
+                    "Queued 7-day follow-up for desk " + lead.getAssignedDesk()
             );
-            if (sent) {
-                lead.setFollowupSent(true);
-                lead.setFollowupSentAt(LocalDateTime.now(IST));
-                leadRepository.save(lead);
-            }
-            // Gentle pacing (~15 msgs/sec) for large daily batches
-            try {
-                Thread.sleep(70);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-                break;
-            }
         }
     }
 }
